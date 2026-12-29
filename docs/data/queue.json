@@ -1,1 +1,138 @@
-[]
+[
+  {
+    "id": "46ba4a3d",
+    "topic": "ख़रीदने से पहले 24 घंटे रुकिए",
+    "niche": "money",
+    "script": "जो चीज़ आपने ख़रीदने की योजना नहीं बनाई थी, उसे ख़रीदने से पहले चौबीस घंटे रुकिए। पूरा नियम यही है। ज़्यादातर ख़रीदारी एक भावना में होती है। आपको सेल दिखती है। मन खुश होता है। आप पे कर देते हैं। फिर भावना शांत होती है, और चीज़ अलमारी में पड़ी रहती है। चौबीस घंटे का नियम उस जल्दबाज़ी को तोड़ता है। अगर कल भी आपको वह चीज़ चाहिए और पैसे बचे हैं, तो ख़रीद लीजिए। लेकिन कई बार ऐसा नहीं होता। यह पैसा आपकी जेब में बच जाता है। यह नियम शॉपिंग, गैजेट्स और ऐप्स पर आज़माइए। चीज़ का नाम फ़ोन में लिखिए। कल के लिए रिमाइंडर लगाइए। और वापस मुड़ जाइए। आप कम ख़र्च करेंगे और ज़्यादा बचाएँगे। रोज़ एक समझदार पैसों की टिप के लिए फ़ॉलो करें।",
+    "status": "pending_approval",
+    "created": "2026-12-29T18:08:44",
+    "updated": "2026-12-29T18:08:49",
+    "views": null,
+    "checks": {
+      "width": 1080,
+      "height": 1920,
+      "duration": 49.94,
+      "has_audio": true,
+      "mean_volume_db": -17.5,
+      "first_caption_start": 0.09,
+      "last_caption_end": 49.24,
+      "pass": true,
+      "checks": {
+        "size": true,
+        "duration": true,
+        "audio": true,
+        "audio_clear": true,
+        "captions_present": true,
+        "hook_in_2s": true,
+        "caption_sync": true
+      },
+      "failed": []
+    },
+    "duration": 49.94,
+    "language": "hi",
+    "voice": "hi-IN-MadhurNeural",
+    "youtube_video_id": null,
+    "youtube_url": null,
+    "video_url": "https://github.com/Majenayu/YASGU/releases/download/video-46ba4a3d/final.mp4",
+    "thumbnail_url": "https://github.com/Majenayu/YASGU/releases/download/video-46ba4a3d/thumbnail.jpg",
+    "metadata": {
+      "channel": "awesomecontents",
+      "title": "ख़रीदने से पहले 24 घंटे रुकिए #Shorts",
+      "description": "जो चीज़ आपने ख़रीदने की योजना नहीं बनाई थी, उसे ख़रीदने से पहले चौबीस घंटे रुकिए। पूरा नियम यही है। ज़्यादातर ख़रीदारी एक भावना में होती है। आपको सेल दिखती है। मन खुश होता है। आप पे कर देते हैं। फिर भावना शांत होती है, और चीज़ अलमारी में पड़ी रहती है। चौबीस घंटे का नियम उस जल्दबाज़ी को तोड़ता है। अग\n\nDaily money Shorts on awesomecontents. Follow for one perfect video every day.\n\n#money #Shorts #viral #awesomecontents\n\nVisuals include original animated illustrations by YASGU Studio (not live-action footage).",
+      "hashtags": [
+        "#money",
+        "#Shorts",
+        "#viral",
+        "#awesomecontents"
+      ],
+      "tags": [
+        "money",
+        "shorts",
+        "viral",
+        "awesomecontents",
+        "ख़रीदने से पहले 24 घंटे रुकिए",
+        "daily shorts",
+        "hi"
+      ],
+      "thumbnail_text": "ख़रीदने से पहले 24 घंटे रुकिए",
+      "watermark": "awesomecontents",
+      "privacy": "public",
+      "made_for_kids": false,
+      "category_id": "22"
+    },
+    "upload_note": null,
+    "upload_error": null,
+    "link_source": null,
+    "link_note": null,
+    "privacy": null,
+    "uploaded_at": null,
+    "source_credits": [
+      {
+        "source": "original_motion_graphic",
+        "id": "0",
+        "title": "Original illustrated scene: person shopping online phone",
+        "page_url": null,
+        "creator": "YASGU Studio",
+        "license": "Original illustration",
+        "license_url": null
+      },
+      {
+        "source": "original_motion_graphic",
+        "id": "1",
+        "title": "Original illustrated scene: credit card payment close up",
+        "page_url": null,
+        "creator": "YASGU Studio",
+        "license": "Original illustration",
+        "license_url": null
+      },
+      {
+        "source": "original_motion_graphic",
+        "id": "2",
+        "title": "Original illustrated scene: shopping bags close up",
+        "page_url": null,
+        "creator": "YASGU Studio",
+        "license": "Original illustration",
+        "license_url": null
+      },
+      {
+        "source": "original_motion_graphic",
+        "id": "3",
+        "title": "Original illustrated scene: person typing phone note",
+        "page_url": null,
+        "creator": "YASGU Studio",
+        "license": "Original illustration",
+        "license_url": null
+      },
+      {
+        "source": "original_motion_graphic",
+        "id": "4",
+        "title": "Original illustrated scene: man walking away from store",
+        "page_url": null,
+        "creator": "YASGU Studio",
+        "license": "Original illustration",
+        "license_url": null
+      },
+      {
+        "source": "original_motion_graphic",
+        "id": "5",
+        "title": "Original illustrated scene: wallet cash coins",
+        "page_url": null,
+        "creator": "YASGU Studio",
+        "license": "Original illustration",
+        "license_url": null
+      },
+      {
+        "source": "original_motion_graphic",
+        "id": "6",
+        "title": "Original illustrated scene: clock time passing",
+        "page_url": null,
+        "creator": "YASGU Studio",
+        "license": "Original illustration",
+        "license_url": null
+      }
+    ],
+    "replaces_id": null,
+    "replaced_by": null,
+    "has_local_preview": true
+  }
+]
