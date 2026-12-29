@@ -16,11 +16,13 @@ import random
 import re
 import sys
 import time
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts import field_stories
 from pipeline import graphics
 from pipeline import (  # noqa: E402
     budget, captions, config, metadata, niche as niche_mod, produce, queue, render, runlog, script as script_mod, stock,
@@ -105,14 +107,16 @@ class StockUnavailable(RuntimeError):
     """No eligible footage found for a scene; never release an incomplete Short."""
 
 
-def _preflight_clips(data, guard):
+def _preflight_clips(data, guard, prepared=None):
     clips, used_urls = [], set()
     cloud = config.env("GITHUB_ACTIONS") == "true"
     has_stock_key = bool(config.env("PEXELS_API_KEY") or config.env("PIXABAY_API_KEY"))
     # A stock quota or unavailable API must not halt the daily preview.
     for idx, query in enumerate(data["scenes"]):
         guard.check()
-        candidate = None if cloud and not has_stock_key else _clip_for_scene(query, data["topic"], exclude=used_urls)
+        candidate = prepared[idx] if prepared else None
+        if not candidate and (not cloud or has_stock_key):
+            candidate = _clip_for_scene(query, data["topic"], exclude=used_urls)
         if not candidate and cloud:
             candidate = graphics.descriptor(query, data["topic"], idx)
         if not candidate:
@@ -138,17 +142,24 @@ def _script_candidates(first, niche, language, exact=False, allow_other_niche=Fa
                    "scenes": list(data["scenes"]), "source": "builtin_stock_fallback", "niche": group}
 
 
-def _choose_renderable_script(first, niche, language, guard, *, exact=False, allow_other_niche=False):
+def _choose_renderable_script(first, niche, language, guard, *, exact=False, allow_other_niche=False, folder=None):
     last = None
     for index, data in enumerate(_script_candidates(first, niche, language, exact, allow_other_niche)):
         if index >= 4:
             break
         try:
-            return data, _preflight_clips(data, guard)
+            ready = None
+            if folder and config.env("GITHUB_ACTIONS") == "true" and not _has_keys():
+                ready = field_stories.keyless_stock(data, folder, guard)
+            return data, _preflight_clips(data, guard, ready)
         except StockUnavailable as exc:
             last = exc
             runlog.log("stock_preflight_failed", topic=data["topic"], niche=data["niche"])
     raise last or StockUnavailable("No candidate script had eligible footage.")
+
+
+def _has_keys():
+    return bool(config.env("PEXELS_API_KEY") or config.env("PIXABAY_API_KEY"))
 
 
 def build(niche=None, language=None, voice=None, music=None, force=False, use_llm=True, test=False):
@@ -183,20 +194,31 @@ def build(niche=None, language=None, voice=None, music=None, force=False, use_ll
     lang, voice_name = _pick_voice(cfg, niche, language=language, voice=voice)
 
     started = time.monotonic()
-    with budget.session("daily_render") as guard:
-        if old and old.get("scene_queries"):
+    with budget.session("daily_render") as guard, tempfile.TemporaryDirectory(prefix="yasgu-") as temp:
+        folder = pathlib.Path(temp)
+        film = None
+        # Preserve exact regeneration requests and explicitly chosen non-facts niches.
+        if (auto_niche or niche == "facts") and "facts" in niches and (old or not _has_keys()):
+            film = field_stories.documentary(lang, folder, guard, requested=old["topic"] if old else None)
+        if film:
+            data, clips = film
+            niche_reason = "Original narration with matching NASA recordings"
+        elif old and old.get("scene_queries"):
             data = {"topic": old["topic"], "script": old["script"], "scenes": old["scene_queries"],
                     "source": "regeneration"}
         else:
             data = script_mod.get_daily_script(niche, lang, use_llm=use_llm)
-        data, clips = _choose_renderable_script(data, niche, lang, guard,
-            exact=bool(old and old.get("scene_queries")), allow_other_niche=auto_niche and not old)
+        if not film:
+            data, clips = _choose_renderable_script(data, niche, lang, guard, folder=folder,
+                exact=bool(old and old.get("scene_queries")), allow_other_niche=auto_niche and not old)
         niche = data["niche"]
         topic, text, scene_queries = data["topic"], data["script"], data["scenes"]
         runlog.log("scene_clips_picked", count=len(clips), sources=sorted({str(x.get('source')) for x in clips}))
 
         today = datetime.date.today().isoformat()
         out_dir = config.OUTPUT_DIR / ("test" if test else "") / f"{today}_{niche}_{_slug(topic)}"
+        if out_dir.exists() and not old:
+            out_dir = out_dir.with_name(out_dir.name + "-" + str(time.time_ns()))
         if old:
             out_dir = out_dir.with_name(out_dir.name + "-retry-" + old["id"] + "-" + str(int(time.time())))
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -222,13 +244,22 @@ def build(niche=None, language=None, voice=None, music=None, force=False, use_ll
         guard.check()
         r = produce.render_scenes(
             clips, v["audio_path"], c["srt_path"], out_dir / "final.mp4",
-            scene_queries=scene_queries, music_path=music or None, workdir=out_dir / "final_work",
+            scene_queries=None if film else scene_queries, music_path=music or None, workdir=out_dir / "final_work",
         )
 
-        meta = metadata.with_credits(metadata.build_metadata(topic, niche, text, lang), r.get("source_credits", []))
+        meta = metadata.build_metadata(topic, niche, text, lang)
+        if film:
+            meta["thumbnail_text"] = data["cover"]
+            meta["hashtags"] = ["#Shorts", "#Space", "#Science", "#awesomecontents"]
+            meta["tags"] = ["space", "science", "NASA", "aurora" if "ISS" in scene_queries[0] else "solar physics",
+                            "awesomecontents", "shorts", lang]
+            meta["description"] = text + "\n\n" + " ".join(meta["hashtags"])
+        meta = metadata.with_credits(meta, r.get("source_credits", []))
         (out_dir / "metadata.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+        # Use a clean source frame for documentaries, without burned captions.
         thumb = thumbnail.make_thumbnail(
-            out_dir / "final.mp4", out_dir / "thumbnail.jpg", meta["thumbnail_text"],
+            clips[0]["path"] if film else out_dir / "final.mp4",
+            out_dir / "thumbnail.jpg", meta["thumbnail_text"],
             watermark=meta["watermark"],
         )
 
