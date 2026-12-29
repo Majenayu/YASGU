@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>awesomecontents · YASGU Studio</title>
+<meta name="theme-color" content="#070b12">
+<link rel="manifest" href="manifest.json?v=5">
+<link rel="stylesheet" href="styles.css?v=5">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar">
+    <a class="brand" href="#home"><span class="brand-mark"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span><span class="brand-text">awesome<span class="accent">contents</span></span></a>
+    <div class="brand-sub">YASGU · 1 perfect Short daily</div>
+    <nav class="nav-side" id="nav-side"></nav>
+    <div class="side-foot"><div class="side-budget" id="side-budget">Loading…</div><div class="mode-pill" id="mode-pill">Connecting…</div></div>
+  </aside>
+  <div class="content">
+    <header class="topbar">
+      <div class="topbar-title"><h1 id="page-title">Today</h1><div class="sub" id="page-sub">Loading…</div></div>
+      <div class="top-actions">
+        <button class="btn ghost sm" id="btn-refresh" data-act="refresh">↻ Refresh</button>
+        <button class="btn danger-soft sm" id="btn-kill" data-act="kill">■ STOP ALL</button>
+      </div>
+    </header>
+    <main class="view" id="view"><div class="card loading-card"><div class="spinner"></div><div class="muted">Loading live queue…</div></div></main>
+    <footer class="foot">awesomecontents · approval before public upload · real stock only · 5-hour hard stop · <span id="ver"></span></footer>
+  </div>
+  <nav class="nav-bottom" id="nav-bottom"></nav>
+  <div class="toast-wrap" id="toasts"></div>
+</div>
+<script src="app.js?v=5"></script>
+</body>
+</html>

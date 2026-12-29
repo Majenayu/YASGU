@@ -1,0 +1,57 @@
+name: Sync YouTube Views
+
+# Daily: read view counts for uploaded videos and update queue + views per niche + dashboard data.
+
+on:
+  schedule:
+    # 04:15 UTC = 09:45 IST, every day
+    - cron: "15 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yasgu-state
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Prepare YouTube auth from GitHub Secrets
+        env:
+          YOUTUBE_TOKEN: ${{ secrets.YOUTUBE_TOKEN }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: python scripts/setup_youtube_secrets.py --require-token
+
+      - name: Fetch views and update niche stats
+        run: python scripts/sync_views.py
+
+      - name: Commit views and dashboard data
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python scripts/check_secrets.py
+          for p in queue data docs/data; do [ -e "$p" ] && git add "$p"; done
+          if git diff --cached --quiet; then echo "No changes to commit"; exit 0; fi
+          git commit -m "Sync YouTube views"
+          BRANCH="${GITHUB_REF_NAME:-main}"
+          git pull --rebase origin "$BRANCH"
+          git push origin "HEAD:$BRANCH"

@@ -1,0 +1,117 @@
+name: Upload Approved Short (public)
+
+# Manual only. Uploads ONE approved queue item to YouTube as PUBLIC.
+# Input link_youtube_id: link an existing YouTube video id/URL to the item instead (NO upload).
+# Duplicate guard: items with a youtube_video_id, uploaded_private or needs_link_check are refused.
+
+on:
+  workflow_dispatch:
+    inputs:
+      item_id:
+        description: "Queue item id (for example 3dac7a57)"
+        required: true
+        type: string
+      approve_reviewed:
+        description: "I watched the preview and explicitly approve public upload of this item."
+        type: boolean
+        required: false
+        default: false
+      link_youtube_id:
+        description: "Optional: existing YouTube video id or URL. When set, NO upload happens (safe link only)."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yasgu-state
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Prepare YouTube auth from GitHub Secrets
+        if: inputs.link_youtube_id == ''
+        env:
+          YOUTUBE_TOKEN: ${{ secrets.YOUTUBE_TOKEN }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: python scripts/setup_youtube_secrets.py --require-token
+
+      - name: Persist upload reservation (no upload yet)
+        if: inputs.link_youtube_id == ''
+        env:
+          ITEM_ID: ${{ inputs.item_id }}
+          APPROVE_REVIEWED: ${{ inputs.approve_reviewed }}
+          YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+        run: |
+          if [ "$APPROVE_REVIEWED" = "true" ]; then python scripts/queue_action.py --item-id "$ITEM_ID" --action approve; fi
+          python scripts/upload_approved.py --item-id "$ITEM_ID" --reserve-run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          python scripts/check_secrets.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add queue/queue.json docs/data
+          git commit -m "Reserve approved upload $ITEM_ID before sending"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - name: Upload public or link existing YouTube id
+        id: action
+        continue-on-error: true
+        env:
+          ITEM_ID: ${{ inputs.item_id }}
+          LINK_ID: ${{ inputs.link_youtube_id }}
+        run: |
+          ARGS=(--item-id "$ITEM_ID")
+          if [ -n "$LINK_ID" ]; then ARGS+=(--link-youtube-id "$LINK_ID"); else ARGS+=(--reservation "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"); fi
+          python scripts/upload_approved.py "${ARGS[@]}"
+
+      - name: Commit queue and dashboard data
+        if: always()
+        env:
+          ITEM_ID: ${{ inputs.item_id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python scripts/check_secrets.py
+          for p in queue data docs/data; do [ -e "$p" ] && git add "$p"; done
+          if git diff --cached --quiet; then echo "No changes to commit"; exit 0; fi
+          git commit -m "Upload workflow: update item $ITEM_ID"
+          BRANCH="${GITHUB_REF_NAME:-main}"
+          git pull --rebase origin "$BRANCH"
+          git push origin "HEAD:$BRANCH"
+
+      - name: Job summary
+        if: always()
+        env:
+          ITEM_ID: ${{ inputs.item_id }}
+        run: |
+          {
+            echo "## Upload workflow result"
+            echo "- Item: $ITEM_ID"
+            echo "- Link only: ${{ inputs.link_youtube_id != '' }}"
+            echo "- Action step outcome: ${{ steps.action.outcome }}"
+            echo "- Check the log above for the YouTube id or the needs_link_check message."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail job if the action step failed
+        if: steps.action.outcome == 'failure'
+        run: |
+          echo "Upload/link step failed. Read the log above. If it says NEEDS LINK CHECK, do NOT upload again: run this workflow with link_youtube_id set."
+          exit 1

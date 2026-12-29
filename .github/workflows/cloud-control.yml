@@ -1,0 +1,37 @@
+name: Cloud Control (stop / resume)
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Stop or resume future render and upload jobs
+        type: choice
+        options: [stop, resume]
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: yasgu-state
+  cancel-in-progress: false
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Set switch and refresh dashboard
+        env:
+          ACTION: ${{ inputs.action }}
+        run: |
+          python scripts/cloud_control.py --action "$ACTION"
+          python scripts/check_secrets.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/kill_switch.json docs/data
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Cloud control: $ACTION"
+          git push origin "HEAD:$GITHUB_REF_NAME"

@@ -1,0 +1,41 @@
+# ---- Secrets: never commit ----
+.env
+.env.*
+!.env.example
+client_secret.json
+*client_secret*.json
+data/youtube_token.json
+data/*token*.json
+*.key
+*.pem
+
+# ---- Generated media and logs ----
+output/
+logs/
+*.mp4
+*.mp4.part
+*.mov
+*.mp3
+*.wav
+*.ass
+*.srt
+temp/
+
+# ---- Local agent / machine files ----
+.agents/
+.freebuff/
+.venv/
+.pytest_cache/
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+yasgu-complete-setup.zip
+
+# ---- Legacy upstream project files (old YASGU, not used by the new pipeline) ----
+src/
+config/
+assets/songs/
+assets/fonts/*
+# ---- Test queue (never uploaded, not shared) ----
+queue/test_queue.json

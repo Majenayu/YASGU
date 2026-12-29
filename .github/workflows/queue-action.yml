@@ -1,0 +1,56 @@
+name: Queue Action (approve / reject / regenerate)
+# Manual. Changes the approval status of ONE queue item. Never uploads.
+# After "approve", run "Upload Approved Short (public)" for the same item id.
+on:
+  workflow_dispatch:
+    inputs:
+      item_id:
+        description: "Queue item id (for example 3dac7a57)"
+        required: true
+        type: string
+      action:
+        description: "What to do"
+        required: true
+        type: choice
+        options: [approve, reject, regenerate]
+permissions:
+  contents: write
+concurrency:
+  group: yasgu-state
+  cancel-in-progress: false
+jobs:
+  act:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+      - name: Change status
+        env:
+          ITEM_ID: ${{ inputs.item_id }}
+          ACTION: ${{ inputs.action }}
+        run: python scripts/queue_action.py --item-id "$ITEM_ID" --action "$ACTION"
+      - name: Commit queue and dashboard data
+        if: always()
+        env:
+          ITEM_ID: ${{ inputs.item_id }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python scripts/check_secrets.py
+          for p in queue data docs/data; do [ -e "$p" ] && git add "$p"; done
+          if git diff --cached --quiet; then echo "No changes to commit"; exit 0; fi
+          git commit -m "Queue action: ${ACTION} ${ITEM_ID}"
+          BRANCH="${GITHUB_REF_NAME:-main}"
+          git pull --rebase origin "$BRANCH"
+          git push origin "HEAD:$BRANCH"

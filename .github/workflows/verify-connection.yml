@@ -1,0 +1,24 @@
+name: Verify YouTube Connection (read only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: pip install google-api-python-client google-auth-oauthlib requests
+      - name: Load encrypted credentials
+        env:
+          YOUTUBE_TOKEN: ${{ secrets.YOUTUBE_TOKEN }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: python scripts/setup_youtube_secrets.py --require-token
+      - name: Verify authenticated channel without uploading
+        env:
+          YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+        run: python -c "from pipeline.upload import verify_channel; print('Channel verified:', verify_channel())"
