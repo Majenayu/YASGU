@@ -74,7 +74,6 @@ def _query_variants(query, topic):
     if len(topic_words) >= 2:
         variants.append(" ".join(topic_words[:2]))
     variants += list(reversed(topic_words))[:1]
-    variants.append("nature")
     seen, out = set(), []
     for v in variants:
         v = v.strip()
@@ -101,8 +100,53 @@ def _clip_for_scene(query, topic, exclude=None):
     return None
 
 
+class StockUnavailable(RuntimeError):
+    """No eligible footage found for a scene; never release an incomplete Short."""
+
+
+def _preflight_clips(data, guard):
+    clips, used_urls = [], set()
+    for query in data["scenes"]:
+        guard.check()
+        candidate = _clip_for_scene(query, data["topic"], exclude=used_urls)
+        if not candidate:
+            raise StockUnavailable(f"No eligible stock footage for scene: {query}")
+        used_urls.add(candidate.get("url") or candidate.get("path"))
+        clips.append(candidate)
+    return clips
+
+
+def _script_candidates(first, niche, language, exact=False, allow_other_niche=False):
+    yield {**first, "niche": niche}
+    if exact:
+        return
+    seen = {first["topic"]}
+    groups = [niche] + (["facts"] if allow_other_niche and niche != "facts" else [])
+    for group in groups:
+        for data in script_mod.BUILTIN.get(language, {}).get(group, []):
+            if data["topic"] in seen or topic_rules.topic_used(data["topic"]):
+                continue
+            seen.add(data["topic"])
+            yield {"topic": data["topic"], "script": script_mod._norm(data["script"]),
+                   "scenes": list(data["scenes"]), "source": "builtin_stock_fallback", "niche": group}
+
+
+def _choose_renderable_script(first, niche, language, guard, *, exact=False, allow_other_niche=False):
+    last = None
+    for index, data in enumerate(_script_candidates(first, niche, language, exact, allow_other_niche)):
+        if index >= 4:
+            break
+        try:
+            return data, _preflight_clips(data, guard)
+        except StockUnavailable as exc:
+            last = exc
+            runlog.log("stock_preflight_failed", topic=data["topic"], niche=data["niche"])
+    raise last or StockUnavailable("No candidate script had eligible footage.")
+
+
 def build(niche=None, language=None, voice=None, music=None, force=False, use_llm=True, test=False):
     cfg = config.load()
+    auto_niche = niche is None
     queue.set_test_mode(bool(test))
     s = budget.status()
     old = None
@@ -138,7 +182,11 @@ def build(niche=None, language=None, voice=None, music=None, force=False, use_ll
                     "source": "regeneration"}
         else:
             data = script_mod.get_daily_script(niche, lang, use_llm=use_llm)
+        data, clips = _choose_renderable_script(data, niche, lang, guard,
+            exact=bool(old and old.get("scene_queries")), allow_other_niche=auto_niche and not old)
+        niche = data["niche"]
         topic, text, scene_queries = data["topic"], data["script"], data["scenes"]
+        runlog.log("scene_clips_picked", count=len(clips), sources=sorted({str(x.get('source')) for x in clips}))
 
         today = datetime.date.today().isoformat()
         out_dir = config.OUTPUT_DIR / ("test" if test else "") / f"{today}_{niche}_{_slug(topic)}"
@@ -165,23 +213,13 @@ def build(niche=None, language=None, voice=None, music=None, force=False, use_ll
         guard.check()
         c = captions.make_captions(v["audio_path"], out_dir / "captions.srt")
 
-        clips, used_urls = [], set()
-        for q in scene_queries:
-            guard.check()
-            cand = _clip_for_scene(q, topic, exclude=used_urls)
-            if not cand:
-                raise SystemExit(f"No real stock clip found for scene: {q}")
-            used_urls.add(cand.get("url") or cand.get("path"))
-            clips.append(cand)
-        runlog.log("scene_clips_picked", count=len(clips), sources=sorted({str(x.get('source')) for x in clips}))
-
         guard.check()
         r = produce.render_scenes(
             clips, v["audio_path"], c["srt_path"], out_dir / "final.mp4",
             scene_queries=scene_queries, music_path=music or None, workdir=out_dir / "final_work",
         )
 
-        meta = metadata.build_metadata(topic, niche, text, lang)
+        meta = metadata.with_credits(metadata.build_metadata(topic, niche, text, lang), r.get("source_credits", []))
         (out_dir / "metadata.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
         thumb = thumbnail.make_thumbnail(
             out_dir / "final.mp4", out_dir / "thumbnail.jpg", meta["thumbnail_text"],
@@ -236,10 +274,25 @@ def main(argv=None):
     ap.add_argument("--test", action="store_true", help="Test run: separate queue/test_queue.json, never uploadable, not counted in the daily target")
     ap.add_argument("--no-llm", action="store_true", help="Skip OpenRouter and use the built-in script bank")
     args = ap.parse_args(argv)
-    res = build(
-        niche=args.niche or None, language=args.language or None, voice=args.voice or None,
-        music=args.music or None, force=args.force, use_llm=not args.no_llm, test=args.test,
-    )
+    def save_status(status, message):
+        if os.environ.get("GITHUB_ACTIONS") == "true" and not args.test:
+            path = config.ROOT / "data" / "last_render.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            run_id = os.environ.get("GITHUB_RUN_ID", "")
+            path.write_text(json.dumps({"status": status, "message": message,
+                "updated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                "run_id": run_id if run_id.isdigit() else None}, indent=2), encoding="utf-8")
+    try:
+        res = build(niche=args.niche or None, language=args.language or None, voice=args.voice or None,
+                    music=args.music or None, force=args.force, use_llm=not args.no_llm, test=args.test)
+    except StockUnavailable:
+        save_status("failed_stock", "No suitable licensed stock footage. Add a free Pexels or Pixabay key, then retry.")
+        raise
+    except Exception:
+        save_status("failed", "The render failed. View the GitHub Actions run for details.")
+        raise
+    save_status("rendered" if res.get("ok") else "skipped",
+                "Render completed; waiting for the preview release." if res.get("ok") else "No new render was needed or the pipeline is paused.")
     print(json.dumps(res, ensure_ascii=False))
     if not res.get("ok") and res.get("skipped"):
         return 0

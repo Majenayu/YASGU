@@ -79,7 +79,19 @@ def export_all():
     cfg = config.load()
     b = budget.status()
     items = [public_item(i) for i in queue.list_items()]
+    last_render = {}
+    try:
+        value = json.loads((ROOT / "data" / "last_render.json").read_text(encoding="utf-8"))
+        if isinstance(value, dict):
+            last_render = {k: value.get(k) for k in ("status", "message", "updated", "run_id")}
+    except (OSError, ValueError):
+        pass
+    snapshot = {"mode": "cloud", "items": items, "budget": public_budget(b),
+                "niches": queue.niche_stats(), "config": public_config(cfg),
+                "channel": cfg.get("channel_name"), "updated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                "repo": os.environ.get("GITHUB_REPOSITORY"), "last_render": last_render}
     written = [
+        _write("state.json", snapshot),
         _write("queue.json", items),
         _write("budget.json", public_budget(b)),
         _write("niches.json", queue.niche_stats()),

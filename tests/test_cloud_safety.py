@@ -53,3 +53,25 @@ def test_wikimedia_fallback_filters_license_and_geometry(monkeypatch):
     rows=stock.search_wikimedia("nature")
     assert [r["id"] for r in rows]==[1,4] and rows[1]["safe_crop"]
     assert stock.pick_best([rows[1]])["id"]==4
+
+
+def test_with_credits_lists_creator_license_and_source_only_once():
+    from pipeline import metadata
+    credit={"source":"wikimedia","creator":"Test Author","title":"Sea video","page_url":"https://commons.wikimedia.org/wiki/File:Sea.webm","license":"CC BY 4.0","license_url":"https://creativecommons.org/licenses/by/4.0/"}
+    item={"topic":"Ocean","niche":"facts","script":"Water","source_credits":[credit,credit]}
+    value=metadata.for_item(item); item["metadata"]=value
+    desc=metadata.for_item(item)["description"]
+    assert desc.count("Footage credits:")==1 and desc.count("Test Author")==1 and "CC BY 4.0" in desc and "Edited/cropped" in desc
+
+
+def test_preflight_retries_another_topic(monkeypatch):
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+    import daily_render as d
+    class Guard:
+        def check(self): pass
+    first={"topic":"Unavailable","script":"First","scenes":["bad"],"source":"builtin"}
+    monkeypatch.setattr(d,"_clip_for_scene",lambda query,topic,exclude=None: None if query=="bad" else {"url":"https://example.com/"+query})
+    candidate,clips=d._choose_renderable_script(first,"facts","en",Guard())
+    assert candidate["topic"]!="Unavailable" and len(clips)==len(candidate["scenes"])

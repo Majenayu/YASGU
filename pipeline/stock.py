@@ -258,7 +258,7 @@ def search_ai_fallback(query, per_page=5):
 
 
 def search_wikimedia(query, per_page=8):
-    """Keyless Commons search. Only explicitly public-domain/CC0 video files are eligible."""
+    """Keyless Commons search, accepting verified public-domain/CC0 or CC BY with attribution."""
     term = " ".join(str(query).split())
     if not term:
         return []
@@ -277,7 +277,14 @@ def search_wikimedia(query, per_page=8):
             meta=image.get("extmetadata") or {}
             def value(key): return str((meta.get(key) or {}).get("value") or "").strip()
             license_name=value("LicenseShortName")
-            if license_name.casefold() not in ("public domain","cc0","cc0 1.0","cc-pd-mark"):
+            creator=html.unescape(re.sub(r"<[^>]*>","",value("Artist"))).strip()[:160]
+            license_url=value("LicenseUrl")
+            public_domain=license_name.casefold() in ("public domain","cc0","cc0 1.0","cc-pd-mark")
+            by_license=(re.fullmatch(r"CC BY (?:2\.0|2\.5|3\.0|4\.0)", license_name, re.I)
+                        and creator and image.get("descriptionurl")
+                        and urllib.parse.urlparse(license_url).hostname == "creativecommons.org"
+                        and urllib.parse.urlparse(license_url).path.startswith("/licenses/by/"))
+            if not (public_domain or by_license):
                 continue
             if value("Restrictions") or not str(image.get("mime","")).startswith("video/"):
                 continue
@@ -286,7 +293,7 @@ def search_wikimedia(query, per_page=8):
                 continue
             w,h=int(image.get("width") or 0),int(image.get("height") or 0)
             # Prefer genuine portrait assets; a 4K landscape video can be cropped to 1080x1920.
-            crop = h >= 1920 and w >= h and int(h * 9/16) >= 1080
+            crop = h >= 1280 and w >= h and int(h * 9/16) >= 720
             if not (h>w and min(w,h)>=720) and not crop:
                 continue
             if int(image.get("size") or 0) > 300*1024*1024:
@@ -294,8 +301,8 @@ def search_wikimedia(query, per_page=8):
             out.append(_item("wikimedia",id=page.get("pageid"),url=url,width=w,height=h,
                              title=page.get("title","").removeprefix("File:"),query=term,
                              vertical=h>w,safe_crop=crop,page_url=image.get("descriptionurl"),
-                             creator=html.unescape(re.sub(r"<[^>]*>","",value("Artist")))[:160],
-                             license=license_name,license_url=value("LicenseUrl")))
+                             creator=creator,
+                             license=license_name,license_url=license_url))
     return out[:per_page]
 
 
@@ -340,7 +347,7 @@ def _score(v):
     w = v.get("width") or 0
     known = w > 0 and h > 0
     if known:
-        if h <= w and not (v.get("source") == "wikimedia" and v.get("safe_crop") and h >= 1920):
+        if h <= w and not (v.get("source") == "wikimedia" and v.get("safe_crop") and h >= 1280):
             return None  # only explicitly crop-safe high-resolution fallback footage can be landscape
         if min(w, h) < 720:
             return None  # low resolution

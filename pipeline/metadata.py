@@ -35,6 +35,30 @@ def build_metadata(topic, niche, script, language="en"):
     }
 
 
+def with_credits(meta, credits):
+    """Append the actual footage credits and notices to the YouTube description."""
+    result = dict(meta)
+    lines = []
+    seen = set()
+    for c in credits or []:
+        source, url = c.get("source"), str(c.get("page_url") or "")
+        if not url.startswith("https://") or url in seen:
+            continue
+        seen.add(url)
+        fields = [str(c.get("title") or "Footage")[:100], str(c.get("creator") or source or "")[:100], url[:300]]
+        if c.get("license"):
+            fields.extend((str(c["license"])[:50], str(c.get("license_url") or "")[:150], "Edited/cropped for this video"))
+        lines.append(" | ".join(x.replace("\n", " ").replace("\r", " ") for x in fields if x))
+    if lines:
+        original = str(result.get("description") or "").split("\n\nFootage credits:\n", 1)[0]
+        # Credits must survive the final API description limit; truncate narration if necessary.
+        credit_text = "\n\nFootage credits:\n" + "\n".join(lines)
+        if len(credit_text) > 4500:
+            raise ValueError("Footage attribution exceeds the YouTube description limit.")
+        result["description"] = original[:4900-len(credit_text)] + credit_text
+    return result
+
+
 def for_item(item):
     """Metadata for a queue item: use saved metadata, else build it from topic/niche/script."""
     meta = item.get("metadata")
@@ -42,5 +66,5 @@ def for_item(item):
         base = build_metadata(item.get("topic"), item.get("niche"), item.get("script"), item.get("language") or "en")
         merged = {**base, **meta}
         merged["hashtags"] = meta.get("hashtags") or base["hashtags"]
-        return merged
-    return build_metadata(item.get("topic"), item.get("niche"), item.get("script"), item.get("language") or "en")
+        return with_credits(merged, item.get("source_credits"))
+    return with_credits(build_metadata(item.get("topic"), item.get("niche"), item.get("script"), item.get("language") or "en"), item.get("source_credits"))

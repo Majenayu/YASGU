@@ -39,6 +39,15 @@ def main(argv=None):
             if prior["status"] == "needs_regenerate":
                 queue.set_status(prior["id"], "rejected")
                 queue.update(prior["id"], replaced_by=item["id"])
+    import os
+    if os.environ.get("GITHUB_ACTIONS") == "true" and item.get("video_url"):
+        status_path = ROOT / "data" / "last_render.json"
+        try:
+            state = json.loads(status_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            state = {}
+        state.update(status="preview_ready", message="New preview ready for review.")
+        status_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
     exported = export_dashboard_data.export_all()
     print(json.dumps({"ok": True, "item_id": item["id"], "video_url": item.get("video_url"),
                       "thumbnail_url": item.get("thumbnail_url"), "exported": exported["items"]}, ensure_ascii=False))

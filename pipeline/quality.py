@@ -62,7 +62,7 @@ def check_clip(path, need_duration=2.0, meta=None):
     sharp = _sharpness(p)
     info.update(width=w, height=h, duration=round(dur, 2), sharpness=round(sharp, 1) if sharp is not None else None)
 
-    checks["vertical"] = h > w or (meta.get("source") == "wikimedia" and bool(meta.get("safe_crop")) and h >= 1920)
+    checks["vertical"] = h > w or (meta.get("source") == "wikimedia" and bool(meta.get("safe_crop")) and h >= 1280)
     checks["resolution"] = min(w, h) >= MIN_HEIGHT
     # A clip down to half the scene length passes: the renderer loops it once (real footage, no freeze).
     checks["duration"] = dur >= float(need_duration) * 0.5 - 0.05

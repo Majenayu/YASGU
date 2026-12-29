@@ -1,5 +1,5 @@
 /* awesomecontents · YASGU Studio. Local mode: live /api. Cloud mode (GitHub Pages): read-only data/*.json. */
-const VERSION = "5";
+const VERSION = "6";
 const VIEWS = [["home", "⌂", "Today"], ["review", "▶", "Review"], ["queue", "☰", "Queue"], ["stats", "▲", "Stats"], ["settings", "⚙", "Settings"]];
 let S = null, VIEW = (location.hash || "#home").slice(1), SEL = null, FILTER = "all", MODE = "local", POLL = null;
 const BUSY = new Set();
@@ -33,15 +33,19 @@ async function api(path, method = "GET", body = null) {
 async function load() {
   const previous = S;
   try {
+    if (/\.github\.io$/.test(location.hostname)) throw new Error("GitHub Pages mode");
     S = await api("/api/state");
     MODE = "local";
   } catch (e) {
     try {
       const g = async (n, d) => { try { const r = await fetch("data/" + n + ".json?_=" + Date.now(), { cache: "no-store" }); return r.ok ? await r.json() : d; } catch (x) { return d; } };
+      const atomic = await g("state", null);
+      if (atomic && Array.isArray(atomic.items)) { S = atomic; MODE = "cloud"; }
+      else {
       const [its, budget, niches, config, meta] = await Promise.all([g("queue", null), g("budget", {}), g("niches", []), g("config", {}), g("meta", {})]);
       if (!Array.isArray(its)) throw new Error("no cloud data");
       S = { mode: "cloud", items: its, budget, niches, config, channel: meta.channel || "awesomecontents", updated: meta.updated, repo: meta.repository };
-      MODE = "cloud";
+      MODE = "cloud"; }
     } catch (x) { S = null; }
   }
   if (!S) {
@@ -155,13 +159,17 @@ function nichesBars() {
 
 function vHome() {
   const i = pickCurrent();
-  if (!i) return '<div class="card empty-state"><div class="big">🎬</div><b>No video yet</b><span>The daily render adds one Short here for your approval.</span></div>';
+  const state = S.last_render || {};
+  const repo = repoUrl();
+  const run = repo && /^\d+$/.test(String(state.run_id || "")) ? repo + "/actions/runs/" + state.run_id : null;
+  const diag = state.message ? `<div class="card note ${state.status?.startsWith("failed") ? "error" : "info"}"><b>Latest render:</b> ${esc(state.message)} ${run ? `<a href="${esc(run)}" target="_blank" rel="noopener">View run</a>` : ""}</div>` : "";
+  if (!i) return `<div class="home-grid"><div class="side-stack"><div class="card empty-state"><div class="big">🎬</div><b>No video ready yet</b><span>GitHub prepares one Short daily at 8:00 AM IST. Nothing publishes until you approve.</span><button class="btn primary" data-act="rendernow">Render a Short now</button></div>${diag}</div><div class="side-stack">${budgetCard()}${killCard()}</div></div>`;
   const hint = { pending_approval: "Watch it, then approve and publish when satisfied.", approved: "Approved. Press Upload public when you are ready.", uploaded_private: "This one is live.", needs_link_check: "Link the existing YouTube video." }[i.status] || "";
   const src = i.preview_url || i.video_url;
   return `<div class="home-grid"><div class="card hero-card"><div class="hero-media">${src ? `<video src="${esc(src)}" controls playsinline preload="metadata"></video>` : `<div class="empty-media thumb-fallback"><b>${esc(i.topic)}</b></div>`}</div>
     <div class="hero-info"><div class="card-head">${badge(i.status)}<span class="chip niche">${esc(i.niche)}</span></div><h2>${esc(i.topic)}</h2><div class="muted">${esc(hint)}</div>${alerts(i)}${actionsFor(i)}
     <button class="btn ghost" data-act="open" data-id="${esc(i.id)}">Full review →</button></div></div>
-    <div class="side-stack">${budgetCard()}${killCard()}<div class="card"><h2>Views per niche</h2>${nichesBars()}</div></div></div>`;
+    <div class="side-stack">${diag}${budgetCard()}${killCard()}<div class="card"><h2>Views per niche</h2>${nichesBars()}</div></div></div>`;
 }
 
 function vReview() {
@@ -213,7 +221,7 @@ function render() {
   const b = S.budget || {};
   $("side-budget").innerHTML = `<b>${esc(Math.round(b.left_minutes ?? 0))} min</b> left today<br>${b.kill_switch ? "Kill switch ON" : "Kill switch off"}`;
   const pill = $("mode-pill");
-  pill.textContent = MODE === "local" ? "● Live local" : "Cloud · read only";
+  pill.textContent = MODE === "local" ? "● Live local" : "GitHub cloud · secure actions";
   pill.className = "mode-pill" + (MODE === "local" ? " live" : "");
   $("btn-kill").textContent = b.kill_switch ? "▶ RESUME" : "■ STOP ALL";
   $("ver").textContent = "v" + VERSION;
