@@ -13,13 +13,12 @@ def build_metadata(topic, niche, script, language="en"):
     script = (script or "").strip()
     language = (language or "en").strip()
     title = f"{topic} #Shorts"[:100]
-    hashtags = [f"#{niche}", "#Shorts", "#viral", f"#{CHANNEL_NAME}"]
+    hashtags = [f"#{niche}", "#Shorts", f"#{CHANNEL_NAME}"]
     description = (
-        f"{script[:300]}\n\n"
-        f"Daily {niche} Shorts on {CHANNEL_NAME}. Follow for one perfect video every day.\n\n"
+        f"{script[:1200]}\n\n"
         + " ".join(hashtags)
     )
-    tags = [niche, "shorts", "viral", CHANNEL_NAME, topic.lower()[:30], "daily shorts", language]
+    tags = [niche, "shorts", CHANNEL_NAME, topic.lower()[:30], "daily shorts", language]
     thumbnail_text = topic.upper()[:40]
     return {
         "channel": CHANNEL_NAME,

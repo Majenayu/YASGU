@@ -115,6 +115,9 @@ def srt_to_ass(srt_path, ass_path, width=1080, height=1920, style=None):
     """Convert SRT to ASS with fixed 1080x1920 play size so caption size is stable."""
     st = {**DEFAULT_STYLE, **(style or {})}
     lines = pathlib.Path(srt_path).read_text(encoding="utf-8").splitlines()
+    if not (style or {}).get("font") and any("\u0900" <= c <= "\u097f" for line in lines for c in line):
+        st["font"] = "Nirmala UI" if os.name == "nt" else "Noto Sans Devanagari"
+        st["font_size"] = 78
     events = []
     i = 0
     while i < len(lines):
@@ -173,7 +176,7 @@ def render(
     """Cut each clip to its scene duration, concat, burn captions + corner watermark, mix soft music, normalize loudness."""
     out = pathlib.Path(out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    clips = [str(c) for c in clips]
+    clips = [str(pathlib.Path(c).resolve()) for c in clips]
     if not clips:
         raise ValueError("No clips given.")
     audio = str(pathlib.Path(audio).resolve())
@@ -191,14 +194,14 @@ def render(
     srt_to_ass(srt, out.parent / ass_name, width=width, height=height)
 
     ffmpeg = config.ffmpeg_bin()
-    cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error"]
+    cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-filter_complex_threads", "2"]
     for ci, c in enumerate(clips):
         # A real clip a little shorter than its scene is looped (at most about 2 times), never frozen or zoomed.
         try:
             short = duration(c) < float(durations[ci]) - 0.05
         except Exception:
             short = False
-        cmd += (["-stream_loop", "-1"] if short else []) + ["-i", c]
+        cmd += (["-stream_loop", "-1"] if short else []) + ["-threads", "2", "-i", c]
     cmd += ["-i", audio]
     if music:
         cmd += ["-stream_loop", "-1", "-i", str(pathlib.Path(music).resolve())]

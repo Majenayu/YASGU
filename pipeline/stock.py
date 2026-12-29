@@ -407,6 +407,10 @@ def download(url, out_path, timeout=120, max_bytes=300 * 1024 * 1024, retries=2)
     for _ in range(retries + 1):
         try:
             return _download_once(url, out, timeout, max_bytes)
+        except requests.HTTPError as e:
+            if e.response is not None and 400 <= e.response.status_code < 500:
+                raise  # Never hammer a rate-limited or blocked source.
+            last = e
         except (requests.RequestException, OSError) as e:
             last = e
     raise last

@@ -90,8 +90,8 @@ def make_thumbnail(video_path, out_path, text, watermark="awesomecontents", at=N
     frame = Image.alpha_composite(frame.convert("RGBA"), overlay).convert("RGB")
 
     draw = ImageDraw.Draw(frame)
-    bold = _bold_font_file()
     txt = (text or "").strip().upper()
+    bold = _bold_font_file(txt)
     max_w = width - 2 * 70
     size = 132
     font = None
@@ -119,7 +119,8 @@ def make_thumbnail(video_path, out_path, text, watermark="awesomecontents", at=N
     wm = (watermark or "").strip()
     if wm:
         try:
-            wfont = ImageFont.truetype(bold, 34) if bold else ImageFont.load_default()
+            wm_font = _bold_font_file(wm)
+            wfont = ImageFont.truetype(wm_font, 34) if wm_font else ImageFont.load_default()
         except Exception:
             wfont = ImageFont.load_default()
         tw = draw.textlength(wm, font=wfont)
