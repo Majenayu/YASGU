@@ -98,3 +98,18 @@ def test_original_motion_scene(tmp_path):
     assert quality.check_clip(out,need_duration=2,meta=m)["pass"]
     desc=metadata.with_credits({"description":"A video"},[m])["description"]
     assert "original animated illustrations" in desc
+
+
+def test_narration_fit_retimes_word_boundaries(tmp_path):
+    import json
+    from pipeline import voice, config, render
+    path = tmp_path / "voice.mp3"
+    render._run([config.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error",
+                 "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "7",
+                 "-c:a", "libmp3lame", str(path)])
+    voice.words_path_for(path).write_text(json.dumps([{"word": "test", "start": 1.0, "end": 2.0}]))
+    before = render.duration(path)
+    assert 9 <= voice.fit_duration(path, 9, 11) <= 11
+    words = voice.load_words(path)
+    assert abs(words[0]["start"] - 10 / before) < .01
+    assert abs(words[0]["end"] - 20 / before) < .01

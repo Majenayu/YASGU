@@ -208,15 +208,14 @@ def build(niche=None, language=None, voice=None, music=None, force=False, use_ll
         guard.check()
         v = voice_mod.make_voice(text, voice_name, out_dir / "voice.mp3")
         v_dur = render.duration(v["audio_path"])
-        for _ in range(3):
-            if min_s <= v_dur <= max_s:
-                break
-            # Voice too short or too long: change Edge-TTS speed and try again.
-            pct = int(round((v_dur / target_s - 1) * 100))
-            pct = max(-15, min(15, pct))
-            runlog.log("voice_rate_adjust", duration=round(v_dur, 2), rate=f"{pct:+d}%")
-            v = voice_mod.make_voice(text, voice_name, out_dir / "voice.mp3", rate=f"{pct:+d}%")
-            v_dur = render.duration(v["audio_path"])
+        if not min_s + 0.2 <= v_dur <= max_s - 0.2:
+            # Rate is absolute, not cumulative. Make one natural TTS correction,
+            # then compensate the residual with pitch-preserving audio retiming.
+            pct = max(-35, min(35, int(round((v_dur / target_s - 1) * 100))))
+            if pct:
+                runlog.log("voice_rate_adjust", duration=round(v_dur, 2), rate=f"{pct:+d}%")
+                v = voice_mod.make_voice(text, voice_name, out_dir / "voice.mp3", rate=f"{pct:+d}%")
+        v_dur = voice_mod.fit_duration(v["audio_path"], min_s, max_s)
         guard.check()
         c = captions.make_captions(v["audio_path"], out_dir / "captions.srt")
 

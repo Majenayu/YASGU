@@ -74,3 +74,37 @@ def make_voice(text, voice, out_path, retries=3, rate=None):
     wp.write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
     runlog.log("make_voice", out=str(out), voice=voice, words=len(words), chars=len(text), rate=rate or "+0%")
     return {"audio_path": str(out), "voice": voice, "words_path": str(wp), "words_count": len(words)}
+
+
+def fit_duration(audio_path, min_seconds=45, max_seconds=55):
+    """Fit narration to the allowed length with pitch-preserving tempo adjustment.
+
+    The original word boundaries are retimed alongside the audio, before caption
+    generation. The target midpoint avoids encoder rounding at either quality limit.
+    """
+    from pipeline import render
+    out = pathlib.Path(audio_path)
+    before = render.duration(out)
+    if min_seconds + 0.2 <= before <= max_seconds - 0.2:
+        return before
+    target = (min_seconds + max_seconds) / 2
+    factor = before / target
+    if not 0.60 <= factor <= 1.65:
+        raise RuntimeError("Narration needs a shorter or longer script; tempo change would sound unnatural.")
+    temp = out.with_name(out.stem + ".fitted" + out.suffix)
+    words = load_words(out)
+    render._run([config.ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-y",
+                 "-i", str(out), "-vn", "-af", f"atempo={factor:.8f}",
+                 "-c:a", "libmp3lame", "-q:a", "2", str(temp)], timeout=120)
+    after = render.duration(temp)
+    if not min_seconds <= after <= max_seconds:
+        temp.unlink(missing_ok=True)
+        raise RuntimeError(f"Narration duration is still outside the target: {after:.2f}s.")
+    temp.replace(out)
+    if words is not None:
+        for w in words:
+            w["start"] = round(float(w["start"]) / factor, 3)
+            w["end"] = round(float(w["end"]) / factor, 3)
+        words_path_for(out).write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
+    runlog.log("voice_duration_fitted", original=round(before,2), final=round(after,2))
+    return after
