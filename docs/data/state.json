@@ -1,0 +1,72 @@
+{
+  "mode": "cloud",
+  "items": [],
+  "budget": {
+    "date": "2026-12-29",
+    "used_seconds": 107,
+    "limit_seconds": 18000,
+    "left_seconds": 17893,
+    "used_minutes": 1.8,
+    "left_minutes": 298.2,
+    "kill_switch": false,
+    "videos_today": 0,
+    "daily_video_target": 1,
+    "can_run": true
+  },
+  "niches": [],
+  "config": {
+    "channel_name": "awesomecontents",
+    "daily_video_target": 1,
+    "daily_run_limit_hours": 5,
+    "languages": [
+      "hi",
+      "en"
+    ],
+    "voices": {
+      "hi_male": "hi-IN-MadhurNeural",
+      "hi_female": "hi-IN-SwaraNeural",
+      "en_male": "en-US-GuyNeural",
+      "en_female": "en-US-JennyNeural"
+    },
+    "random_voice_language_daily": true,
+    "niches_test": [
+      "facts",
+      "motivation",
+      "kids",
+      "horror",
+      "money"
+    ],
+    "sources": [
+      "pexels",
+      "pixabay",
+      "coverr",
+      "mixkit",
+      "ai_fallback",
+      "local_clips",
+      "wikimedia"
+    ],
+    "video": {
+      "width": 1080,
+      "height": 1920,
+      "min_seconds": 45,
+      "max_seconds": 55,
+      "hook_seconds": 2,
+      "watermark_text": "awesomecontents",
+      "thumbnail": true
+    },
+    "upload": {
+      "mode": "public",
+      "require_approval": true,
+      "api": "youtube_data_api"
+    }
+  },
+  "channel": "awesomecontents",
+  "updated": "2026-12-29T17:31:45+00:00",
+  "repo": "Majenayu/YASGU",
+  "last_render": {
+    "status": "failed",
+    "message": "The render failed. View the GitHub Actions run for details.",
+    "updated": "2026-12-29T17:31:45+00:00",
+    "run_id": "52575272969"
+  }
+}
