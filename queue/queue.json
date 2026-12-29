@@ -144,5 +144,141 @@
     ],
     "updated": "2026-12-29T18:08:49",
     "release_tag": "video-46ba4a3d"
+  },
+  {
+    "id": "80f06e2f",
+    "topic": "एक ही सूरज के दो रंग कैसे?",
+    "niche": "facts",
+    "script": "सूरज के दाहिने किनारे पर नीचे देखिए। चमकती हुई ये लहर दिखी? अब उसी घटना को सुनहरे रंग में देखिए। इतनी जल्दी सूरज का रंग कैसे बदल गया? असल में फर्क उस रोशनी का है जिसे कैमरे ने पकड़ा। अठारह जून दो हज़ार पंद्रह को नासा ने ये नज़ारा ऐसी रोशनी में रिकॉर्ड किया, जो हमारी आँखों को दिखाई नहीं देती। इसे पराबैंगनी रोशनी कहते हैं। वैज्ञानिक इसकी अलग अलग तरंगों को अलग रंग देते हैं। लाल रंग में कुछ ठंडा पदार्थ दिखता है। सुनहरे रंग में ज़्यादा गर्म गैस की चमकती हुई मेहराबें दिखती हैं। अब पहली तस्वीर फिर से देखिए। क्या आप बता सकते हैं कि ये मेहराबें कहाँ बन रही हैं?",
+    "video_path": "output/2026-12-29_facts_short/final.mp4",
+    "video_url": "https://github.com/Majenayu/YASGU/releases/download/video-80f06e2f/final.mp4",
+    "thumbnail_path": "output/2026-12-29_facts_short/thumbnail.jpg",
+    "thumbnail_url": "https://github.com/Majenayu/YASGU/releases/download/video-80f06e2f/thumbnail.jpg",
+    "metadata": {
+      "channel": "awesomecontents",
+      "title": "एक ही सूरज के दो रंग कैसे? #Shorts",
+      "description": "सूरज के दाहिने किनारे पर नीचे देखिए। चमकती हुई ये लहर दिखी? अब उसी घटना को सुनहरे रंग में देखिए। इतनी जल्दी सूरज का रंग कैसे बदल गया? असल में फर्क उस रोशनी का है जिसे कैमरे ने पकड़ा। अठारह जून दो हज़ार पंद्रह को नासा ने ये नज़ारा ऐसी रोशनी में रिकॉर्ड किया, जो हमारी आँखों को दिखाई नहीं देती। इसे पराबैंगनी रोशनी कहते हैं। वैज्ञानिक इसकी अलग अलग तरंगों को अलग रंग देते हैं। लाल रंग में कुछ ठंडा पदार्थ दिखता है। सुनहरे रंग में ज़्यादा गर्म गैस की चमकती हुई मेहराबें दिखती हैं। अब पहली तस्वीर फिर से देखिए। क्या आप बता सकते हैं कि ये मेहराबें कहाँ बन रही हैं?\n\n#Shorts #Space #Science #awesomecontents\n\nFootage credits:\nSolar eruption in two wavelengths, 304 and 171 Å | Tom Bridgman / NASA GSFC / SDO | https://svs.gsfc.nasa.gov/4323/ | NASA media guidelines | https://www.nasa.gov/nasa-brand-center/images-and-media/ | Edited/cropped for this video",
+      "hashtags": [
+        "#Shorts",
+        "#Space",
+        "#Science",
+        "#awesomecontents"
+      ],
+      "tags": [
+        "space",
+        "science",
+        "NASA",
+        "solar physics",
+        "awesomecontents",
+        "shorts",
+        "hi"
+      ],
+      "thumbnail_text": "एक सूरज, दो रंग",
+      "watermark": "awesomecontents",
+      "privacy": "public",
+      "made_for_kids": false,
+      "category_id": "22"
+    },
+    "status": "pending_approval",
+    "created": "2026-12-29T18:18:27",
+    "views": null,
+    "checks": {
+      "video_path": "/home/runner/work/YASGU/YASGU/output/2026-12-29_facts_short/final.mp4",
+      "width": 1080,
+      "height": 1920,
+      "duration": 54.29,
+      "has_audio": true,
+      "mean_volume_db": -17.6,
+      "first_caption_start": 0.1,
+      "last_caption_end": 53.29,
+      "pass": true,
+      "checks": {
+        "size": true,
+        "duration": true,
+        "audio": true,
+        "audio_clear": true,
+        "captions_present": true,
+        "hook_in_2s": true,
+        "caption_sync": true
+      },
+      "failed": []
+    },
+    "duration": 54.29,
+    "language": "hi",
+    "voice": "hi-IN-MadhurNeural",
+    "youtube_video_id": null,
+    "youtube_url": null,
+    "privacy": null,
+    "uploaded_at": null,
+    "link_source": null,
+    "upload_note": null,
+    "test": false,
+    "scene_queries": [
+      "Solar eruption in two wavelengths, 304 and 171 Å",
+      "Solar eruption in two wavelengths, 304 and 171 Å",
+      "Solar eruption in two wavelengths, 304 and 171 Å",
+      "Solar eruption in two wavelengths, 304 and 171 Å",
+      "Solar eruption in two wavelengths, 304 and 171 Å",
+      "Solar eruption in two wavelengths, 304 and 171 Å"
+    ],
+    "replaces_id": null,
+    "source_credits": [
+      {
+        "source": "nasa_svs",
+        "id": "red",
+        "title": "Solar eruption in two wavelengths, 304 and 171 Å",
+        "page_url": "https://svs.gsfc.nasa.gov/4323/",
+        "creator": "Tom Bridgman / NASA GSFC / SDO",
+        "license": "NASA media guidelines",
+        "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+      },
+      {
+        "source": "nasa_svs",
+        "id": "gold",
+        "title": "Solar eruption in two wavelengths, 304 and 171 Å",
+        "page_url": "https://svs.gsfc.nasa.gov/4323/",
+        "creator": "Tom Bridgman / NASA GSFC / SDO",
+        "license": "NASA media guidelines",
+        "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+      },
+      {
+        "source": "nasa_svs",
+        "id": "red",
+        "title": "Solar eruption in two wavelengths, 304 and 171 Å",
+        "page_url": "https://svs.gsfc.nasa.gov/4323/",
+        "creator": "Tom Bridgman / NASA GSFC / SDO",
+        "license": "NASA media guidelines",
+        "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+      },
+      {
+        "source": "nasa_svs",
+        "id": "gold",
+        "title": "Solar eruption in two wavelengths, 304 and 171 Å",
+        "page_url": "https://svs.gsfc.nasa.gov/4323/",
+        "creator": "Tom Bridgman / NASA GSFC / SDO",
+        "license": "NASA media guidelines",
+        "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+      },
+      {
+        "source": "nasa_svs",
+        "id": "red",
+        "title": "Solar eruption in two wavelengths, 304 and 171 Å",
+        "page_url": "https://svs.gsfc.nasa.gov/4323/",
+        "creator": "Tom Bridgman / NASA GSFC / SDO",
+        "license": "NASA media guidelines",
+        "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+      },
+      {
+        "source": "nasa_svs",
+        "id": "gold",
+        "title": "Solar eruption in two wavelengths, 304 and 171 Å",
+        "page_url": "https://svs.gsfc.nasa.gov/4323/",
+        "creator": "Tom Bridgman / NASA GSFC / SDO",
+        "license": "NASA media guidelines",
+        "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+      }
+    ],
+    "updated": "2026-12-29T18:18:32",
+    "release_tag": "video-80f06e2f"
   }
 ]
