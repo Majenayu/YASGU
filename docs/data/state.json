@@ -3,11 +3,11 @@
   "items": [],
   "budget": {
     "date": "2026-12-29",
-    "used_seconds": 107,
+    "used_seconds": 166,
     "limit_seconds": 18000,
-    "left_seconds": 17893,
-    "used_minutes": 1.8,
-    "left_minutes": 298.2,
+    "left_seconds": 17834,
+    "used_minutes": 2.8,
+    "left_minutes": 297.2,
     "kill_switch": false,
     "videos_today": 0,
     "daily_video_target": 1,
@@ -61,12 +61,12 @@
     }
   },
   "channel": "awesomecontents",
-  "updated": "2026-12-29T17:31:45+00:00",
+  "updated": "2026-12-29T18:03:06+00:00",
   "repo": "Majenayu/YASGU",
   "last_render": {
     "status": "failed",
     "message": "The render failed. View the GitHub Actions run for details.",
-    "updated": "2026-12-29T17:31:45+00:00",
-    "run_id": "52575272969"
+    "updated": "2026-12-29T18:03:06+00:00",
+    "run_id": "52580949902"
   }
 }
