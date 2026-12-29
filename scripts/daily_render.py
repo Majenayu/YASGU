@@ -21,6 +21,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from pipeline import graphics
 from pipeline import (  # noqa: E402
     budget, captions, config, metadata, niche as niche_mod, produce, queue, render, runlog, script as script_mod, stock,
     thumbnail, topic_rules, voice as voice_mod,
@@ -106,12 +107,18 @@ class StockUnavailable(RuntimeError):
 
 def _preflight_clips(data, guard):
     clips, used_urls = [], set()
-    for query in data["scenes"]:
+    cloud = config.env("GITHUB_ACTIONS") == "true"
+    has_stock_key = bool(config.env("PEXELS_API_KEY") or config.env("PIXABAY_API_KEY"))
+    # A stock quota or unavailable API must not halt the daily preview.
+    for idx, query in enumerate(data["scenes"]):
         guard.check()
-        candidate = _clip_for_scene(query, data["topic"], exclude=used_urls)
+        candidate = None if cloud and not has_stock_key else _clip_for_scene(query, data["topic"], exclude=used_urls)
+        if not candidate and cloud:
+            candidate = graphics.descriptor(query, data["topic"], idx)
         if not candidate:
             raise StockUnavailable(f"No eligible stock footage for scene: {query}")
-        used_urls.add(candidate.get("url") or candidate.get("path"))
+        if candidate.get("url") or candidate.get("path"):
+            used_urls.add(candidate.get("url") or candidate.get("path"))
         clips.append(candidate)
     return clips
 

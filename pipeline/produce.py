@@ -1,22 +1,25 @@
 """Render orchestration: check each scene clip, replace only failed scenes from stock, then render and check."""
 import pathlib
 
-from pipeline import config, quality, render, runlog, stock
+from pipeline import config, graphics, quality, render, runlog, stock
 
 
-def _resolve_clip(scene, idx, workdir, used):
+def _resolve_clip(scene, idx, workdir, used, seconds=8):
     """Return (local_path, meta) for one scene. scene is a path string or a stock result dict."""
     if isinstance(scene, str):
         return scene, {}
     meta = dict(scene)
     if meta.get("path"):
         return meta["path"], meta
+    if meta.get("source") == "original_motion_graphic":
+        out=workdir / f"illustration_{idx:02d}.mp4"
+        meta["path"]=graphics.make_scene(meta,out,seconds)
+        return meta["path"],meta
     url = meta.get("url")
     if not url:
         raise ValueError(f"Scene {idx} has no path or url.")
     out = workdir / f"scene_{idx:02d}_{meta.get('source') or 'clip'}_{meta.get('id') or idx}.mp4"
-    if meta.get("duration"):
-        used.add(url)
+    used.add(url)
     stock.download(url, out)
     meta["path"] = str(out)
     return str(out), meta
@@ -100,13 +103,27 @@ def render_scenes(
 
     used, paths, metas, clip_checks, replaced = set(), [], [], [], []
     for i, scene in enumerate(clips):
-        path, meta = _resolve_clip(scene, i, workdir, used)
         need = durations[i]
-        chk = quality.check_clip(path, need_duration=need, meta=meta)
+        try:
+            path, meta = _resolve_clip(scene, i, workdir, used, need)
+            chk = quality.check_clip(path, need_duration=need, meta=meta)
+        except Exception as exc:
+            if not scene_queries or config.env("GITHUB_ACTIONS") != "true":
+                raise
+            # Respect provider limits and continue with original art, not repeat blocked requests.
+            runlog.log("scene_download_failed", scene=i, error=type(exc).__name__)
+            meta=graphics.descriptor(scene_queries[i], (scene.get("topic") or "Daily discovery") if isinstance(scene,dict) else "Daily discovery", i)
+            path,meta=_resolve_clip(meta,i,workdir,used,need)
+            chk=quality.check_clip(path,need_duration=need,meta=meta)
         if not chk["pass"] and scene_queries and scene_queries[i]:
             query = scene_queries[i]
             runlog.log("scene_regenerate", scene=i, query=query, failed=chk["failed"])
-            found = _find_replacement(i, query, need, workdir, used)
+            if config.env("GITHUB_ACTIONS") == "true":
+                fallback=graphics.descriptor(query,meta.get("topic") or "Daily discovery",i)
+                fallback_path,fallback=_resolve_clip(fallback,i,workdir,used,need)
+                found=(fallback_path,fallback,quality.check_clip(fallback_path,need_duration=need,meta=fallback))
+            else:
+                found = _find_replacement(i, query, need, workdir, used)
             if found:
                 path, meta, chk = found
                 replaced.append({"scene": i, "query": query, "source": meta.get("source"), "title": meta.get("title")})

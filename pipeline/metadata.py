@@ -49,6 +49,10 @@ def with_credits(meta, credits):
         if c.get("license"):
             fields.extend((str(c["license"])[:50], str(c.get("license_url") or "")[:150], "Edited/cropped for this video"))
         lines.append(" | ".join(x.replace("\n", " ").replace("\r", " ") for x in fields if x))
+    if any(c.get("source") == "original_motion_graphic" for c in credits or []):
+        note="Visuals include original animated illustrations by YASGU Studio (not live-action footage)."
+        if note not in result.get("description",""):
+            result["description"] = str(result.get("description","")) + "\n\n" + note
     if lines:
         original = str(result.get("description") or "").split("\n\nFootage credits:\n", 1)[0]
         # Credits must survive the final API description limit; truncate narration if necessary.

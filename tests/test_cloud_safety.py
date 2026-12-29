@@ -75,3 +75,26 @@ def test_preflight_retries_another_topic(monkeypatch):
     monkeypatch.setattr(d,"_clip_for_scene",lambda query,topic,exclude=None: None if query=="bad" else {"url":"https://example.com/"+query})
     candidate,clips=d._choose_renderable_script(first,"facts","en",Guard())
     assert candidate["topic"]!="Unavailable" and len(clips)==len(candidate["scenes"])
+
+
+def test_keyless_cloud_uses_original_art(monkeypatch):
+    import sys
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+    import daily_render as d
+    monkeypatch.setenv("GITHUB_ACTIONS","true")
+    monkeypatch.delenv("PEXELS_API_KEY",raising=False)
+    monkeypatch.delenv("PIXABAY_API_KEY",raising=False)
+    monkeypatch.setattr(d,"_clip_for_scene",lambda *a,**kw: pytest.fail("No stock calls needed"))
+    class Guard:
+        def check(self): pass
+    data={"topic":"A test","scenes":["ocean wave","a book"]}
+    clips=d._preflight_clips(data,Guard())
+    assert len(clips)==2 and all(c["source"]=="original_motion_graphic" for c in clips)
+
+def test_original_motion_scene(tmp_path):
+    from pipeline import graphics,quality,metadata
+    m=graphics.descriptor("phone shopping","Smart shopping",0)
+    out=graphics.make_scene(m,tmp_path/"original.mp4",2)
+    assert quality.check_clip(out,need_duration=2,meta=m)["pass"]
+    desc=metadata.with_credits({"description":"A video"},[m])["description"]
+    assert "original animated illustrations" in desc
