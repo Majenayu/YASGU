@@ -395,18 +395,18 @@
         "approval_id": "52727549541-1"
       }
     },
-    "status": "uploading",
+    "status": "uploaded_private",
     "created": "2026-12-30T10:08:03",
     "views": null,
     "checks": null,
     "duration": 20.0,
     "language": "en",
     "voice": "en-US-GuyNeural",
-    "youtube_video_id": null,
-    "youtube_url": null,
-    "privacy": null,
-    "uploaded_at": null,
-    "link_source": null,
+    "youtube_video_id": "9wb5h3QnbN0",
+    "youtube_url": "https://www.youtube.com/watch?v=9wb5h3QnbN0",
+    "privacy": "public",
+    "uploaded_at": "2026-12-30T10:08:08",
+    "link_source": "upload",
     "upload_note": "Upload in progress.",
     "test": false,
     "source_credits": [
@@ -414,9 +414,9 @@
         "source": "original_motion_graphic"
       }
     ],
-    "updated": "2026-12-30T10:08:03",
+    "updated": "2026-12-30T10:08:08",
     "upload_started": "2026-12-30T10:08:03",
     "upload_error": null,
-    "upload_reservation": "52727549541-1"
+    "upload_reservation": null
   }
 ]
