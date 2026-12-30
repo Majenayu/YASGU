@@ -83,7 +83,7 @@
     const n = e && e.notice;
     if (n && String(n.run_id) === String(run.id) && n.message) return n.message;
     const kind = kindOf(run);
-    if (kind === "regenerate") return "The fresh render did not finish. The current version is unchanged.";
+    if (kind === "regenerate") return "Regenerate did not complete. The current version is unchanged.";
     if (kind === "reject") return "The rejection was not recorded. This version is still waiting for your decision.";
     if (run.conclusion === "cancelled") return "The run was cancelled. Check the upload status before approving again.";
     return "The upload did not finish and the workflow found no finished YouTube video. Approve again to retry.";
@@ -193,7 +193,8 @@
       const u = ytLink(e.youtube_url);
       h += `<div class="result ok"><strong>Uploaded to YouTube ✓</strong>${u ? `<p><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">Open the video on YouTube</a></p>` : ""}</div>`;
     } else if (st.kind === "uncertain") {
-      h += `<div class="result warn"><strong>The upload may have gone through.</strong><p>Check YouTube Studio before doing anything else. This version is locked so it cannot be uploaded twice.</p></div>`;
+      const why = e.notice && e.notice.message ? `<p>${esc(e.notice.message)}</p>` : "";
+      h += `<div class="result warn"><strong>Check YouTube before doing anything else.</strong>${why}<p>This version is locked so it cannot be uploaded twice.</p></div>`;
     } else if (st.kind === "rejected") {
       h += `<div class="result bad"><strong>Rejected.</strong> This version will not be uploaded.</div>
         <div><button class="btn" data-act="regenerate" data-key="${esc(k)}" aria-describedby="rg-${esc(e.director)}">↻ Regenerate</button><p class="hint" id="rg-${esc(e.director)}">Renders only ${esc(name)} again. It comes back as a new version waiting for your decision.</p></div>`;

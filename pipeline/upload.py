@@ -32,13 +32,20 @@ class UploadUncertain(RuntimeError):
     """The upload reply was lost. YouTube may already have the video. Never upload this item again."""
 
 
-class UploadIncomplete(RuntimeError):
-    """The resumable upload stopped before its last chunk was sent. YouTube only creates the video when every byte
-    has arrived, so no video exists from this attempt. A fresh, explicit approval may try again."""
+class UploadIncomplete(UploadUncertain):
+    """The resumable upload stopped before its last chunk was sent. The file never finished, but YouTube had already
+    created a video record when the session started (seen in run 52714315655: a public record that stays in
+    "processing" and never plays). Treated exactly like an uncertain outcome: locked, never retried automatically."""
 
 
-INCOMPLETE_NOTE = ("The upload stopped before the whole file was sent, so YouTube did not create a video. "
-                   "Approve again to retry.")
+def incomplete_note(video_id=None):
+    where = f"YouTube video {video_id}" if video_id else "a video record on YouTube"
+    return (f"The upload stopped before the whole file was sent. YouTube may have created {where} that will never "
+            "finish processing. Do not approve again: check YouTube Studio, remove the broken record if there is one, "
+            "then link or reset this item.")
+
+
+INCOMPLETE_NOTE = incomplete_note()
 
 
 def _client_secret_path(client_secret=None):
@@ -242,8 +249,13 @@ def upload_video(
                 continue
             session = getattr(req, "resumable_uri", "unknown")  # fakes without the attribute stay conservative
             if session not in (None, "unknown") and not final_chunk:
-                runlog.log("upload_incomplete", sent_bytes=max(sent, pos), total_bytes=size, error=msg)
-                raise UploadIncomplete(f"Upload stopped at byte {max(sent, pos)} of {size} ({msg}). {INCOMPLETE_NOTE}") from e
+                # Run 52714315655 showed YouTube creates a public video record (uploadStatus "uploaded", never
+                # processed) as soon as the session starts. A retry would add a second record, so lock instead.
+                partial = _find_recent_upload(yt, title, started)
+                runlog.log("upload_incomplete", sent_bytes=max(sent, pos), total_bytes=size, error=msg, partial_video_id=partial)
+                err = UploadIncomplete(f"Upload stopped at byte {max(sent, pos)} of {size} ({msg}). " + incomplete_note(partial))
+                err.note, err.partial_video_id = incomplete_note(partial), partial
+                raise err from e
             maybe_sent = sent > 0 or pos > 0 or _is_timeout_error(e) or (session not in (None, "unknown") and final_chunk)
             found = _find_recent_upload(yt, title, started) if maybe_sent else None
             if found:
@@ -442,8 +454,6 @@ def upload_approved(item_id, title=None, description=None, client_secret=None, r
     except Exception as e:
         if queue.get(item_id).get("youtube_video_id"):
             queue.mark_needs_link_check(item_id, f"Video id saved but a later step failed: {_friendly_error(e)}")
-        elif isinstance(e, UploadIncomplete):
-            queue.mark_upload_failed(item_id, str(e), note=INCOMPLETE_NOTE)
         else:
             queue.mark_upload_failed(item_id, _friendly_error(e))
         raise

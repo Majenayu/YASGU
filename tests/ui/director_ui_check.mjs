@@ -255,7 +255,7 @@ await tap("stickman", "approve_upload");
 check("failed upload without reason: accurate default text", await until(`/did not finish and the workflow found no finished YouTube video/.test(${card("stickman")}.innerText)`, 30000), await text("stickman"));
 check("failed upload never says nothing was uploaded", !/Nothing was uploaded/.test(await text("stickman")));
 await tap("realistic_footage", "regenerate");
-check("failed regenerate says the current version is unchanged", await until(`/fresh render did not finish\. The current version is unchanged/.test(${card("realistic_footage")}.innerText)`, 30000), await text("realistic_footage"));
+check("failed regenerate says the current version is unchanged", await until(`/Regenerate did not complete\. The current version is unchanged/.test(${card("realistic_footage")}.innerText)`, 30000), await text("realistic_footage"));
 check("current version still playable after a failed regenerate", await until(`${card("realistic_footage")}.querySelector('.player.ready')!==null && ${card("realistic_footage")}.querySelector('.player').dataset.sha===${JSON.stringify(FX.clips.realistic_footage[0])}`, 30000));
 
 // ============ 8. expired authorization ============
