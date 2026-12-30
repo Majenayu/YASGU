@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-30T08:44:16",
+  "updated": "2026-12-30T10:08:03",
   "entries": [
     {
       "job_id": "5ae6ca41",
@@ -41,14 +41,14 @@
           "source": "original_motion_graphic"
         }
       ],
-      "status": "awaiting_review",
+      "status": "uploading",
       "asset_tag": "preview-5ae6ca41-stickman-da2168026af5",
       "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-stickman-da2168026af5",
       "bundle_tag": "job-5ae6ca41",
       "published": "2026-12-30T13:54:21",
       "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-af822a0e5c8b213fadfa",
-      "decided": "2026-12-30T08:44:13",
-      "queue_item_id": "fd2458f2",
+      "decided": "2026-12-30T10:08:03",
+      "queue_item_id": "876fb930",
       "error": "RuntimeError: Upload failed: RedirectMissingLocation: Redirected but the response is missing a Location: header."
     },
     {
