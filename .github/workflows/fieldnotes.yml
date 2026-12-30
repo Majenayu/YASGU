@@ -1,0 +1,36 @@
+name: Field Notes screening
+on:
+  push:
+    branches: [developer]
+    paths: ["scripts/fieldnotes.py","pipeline/fieldnotes.py","pipeline/machines.py",".github/workflows/fieldnotes.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        episode: [lever, pulley, ramp, hydraulics, wheel, film]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q -r requirements.txt
+      - run: python -m scripts.fieldnotes ${{ matrix.episode }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.episode }}
+          path: |
+            output/fieldnotes/${{ matrix.episode }}/final.mp4
+            output/fieldnotes/${{ matrix.episode }}/thumbnail.jpg
+            output/fieldnotes/${{ matrix.episode }}/captions.srt
+            output/fieldnotes/${{ matrix.episode }}/metadata.json
+            output/fieldnotes/${{ matrix.episode }}/script.txt
+          if-no-files-found: error
