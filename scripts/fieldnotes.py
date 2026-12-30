@@ -13,13 +13,27 @@ VOICE = "en-US-GuyNeural"
 FPS = 24
 
 
-def cues(words, offset):
+def cues(words, offset, script):
+    tokens = script.split()
+    # Preserve punctuation even when TTS splits contractions across events.
+    letters = lambda s: re.sub("[^a-z0-9]", "", s.lower())
+    if "".join(map(letters,tokens)) == "".join(letters(w["word"]) for w in words):
+        aligned = []
+        j = 0
+        for token in tokens:
+            start = words[j]["start"]
+            part = ""
+            while len(part)<len(letters(token)):
+                part += letters(words[j]["word"])
+                j += 1
+            aligned.append(dict(word=token,start=start,end=words[j-1]["end"]))
+        words = aligned
     batch = []
     for w in words:
         if not batch:
             begin = w["start"]
         batch.append(w["word"])
-        if len(batch)>=6 or w["word"].endswith((".", "?", "!")) or w is words[-1]:
+        if len(batch)>=6 or w["word"].endswith((".", "?", "!")) or (len(batch)>=3 and w["word"].endswith(",")) or w is words[-1]:
             yield offset+begin, offset+w["end"], " ".join(batch)
             batch=[]
 
@@ -47,7 +61,7 @@ def build(name):
         if not words or len(words)<len(text.split())*.8 or words[-1]["end"]>length+1:
             raise ValueError("Missing or inconsistent speech timestamps")
         timeline.append((seconds,key))
-        captions.extend(cues(words,seconds))
+        captions.extend(cues(words,seconds,text))
         audio.append("file '"+path.name+"'")
         seconds+=length
     if not (350<=seconds<=600 if wide else 28<=seconds<=58):
@@ -72,7 +86,8 @@ def build(name):
             while j+1<len(captions) and captions[j+1][0]<=t:
                 j+=1
             a,b,label=captions[j]
-            im=frame(key,t-start,label if a-.15<=t<b+.24 else "",t/seconds,wide)
+            stop=next((at for at,_ in timeline if at>t),seconds)
+            im=frame(key,t-start,label if a-.15<=t<b+.24 else "",t/seconds,wide,(t-start)/(stop-start))
             if i==FPS:
                 frame(key,1,"Where does the extra force come from?" if wide else title,0,wide).resize(
                     (1280,720) if wide else (1080,1920)).save(folder/"thumbnail.jpg",quality=94)
@@ -111,7 +126,7 @@ def schedule():
             continue
         with budget.session("fieldnotes") as guard:
             folder,meta,seconds=build(name)
-            guard()
+            guard.check()
             item=queue.add(title,"facts",(folder/"script.txt").read_text(),str(folder/"final.mp4"),
                            checks={"pass":True},duration=seconds,language="en",voice=VOICE,
                            thumbnail_path=str(folder/"thumbnail.jpg"),metadata=meta)

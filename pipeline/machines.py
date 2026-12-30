@@ -107,7 +107,16 @@ def machine(key, t):
     return im
 
 
-def frame(key, t, caption, progress, wide=False):
+STEPS = {
+    "lever": ["Where to grip?", "10 cm × 20 N", "20 cm × 10 N", "Same torque"],
+    "pulley": ["Follow the rope", "Two strands", "50 N + 50 N", "Twice the travel"],
+    "ramp": ["300 N × 1 m", "300 joules", "100 N × 3 m", "Friction matters"],
+    "hydraulics": ["Two cylinders", "Same pressure rise", "4× the area", "¼ the travel"],
+    "wheel": ["One full turn", "Two circles", "3× the distance", "Watch the radius"],
+}
+
+
+def frame(key, t, caption, progress, wide=False, section=0):
     w,h = (960,540) if wide else (540,960)
     im = Image.new("RGB",(w,h),BG)
     d=ImageDraw.Draw(im)
@@ -118,6 +127,9 @@ def frame(key, t, caption, progress, wide=False):
     art=machine(key,t)
     if wide:
         im.paste(art.resize((540,405)),(410,17))
+        d.text((x,343),STEPS[key][min(3,int(section*4))],INK,font(28))
+        for i in range(4):
+            d.rectangle((x+i*79,317,x+i*79+68,321),MINT if i<=section*4 else STEEL)
     else:
         im.paste(art.resize((540,405)),(0,179))
     for j,(s,c) in enumerate([(left,GOLD),(right,MINT)]):

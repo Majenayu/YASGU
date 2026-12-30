@@ -51,7 +51,7 @@ jobs:
       - name: Install Python packages
         run: pip install -r requirements.txt
 
-      - name: Build daily Short (queue only, no upload)
+      - name: Build reviewed episode or explicitly requested legacy niche
         id: build
         env:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
@@ -62,6 +62,10 @@ jobs:
           NICHE: ${{ inputs.niche }}
           FORCE: ${{ inputs.force }}
         run: |
+          if [ -z "$NICHE" ]; then
+            python -m scripts.fieldnotes daily
+            exit 0
+          fi
           ARGS=()
           if [ -n "$NICHE" ]; then ARGS+=(--niche "$NICHE"); fi
           if [ "$FORCE" = "true" ]; then ARGS+=(--force); fi
