@@ -10,6 +10,7 @@ Rules:
   is marked 'needs_link_check'. Majen links the existing YouTube video id instead (link_existing).
 - Metadata (title, description, tags, made-for-kids, category) comes from pipeline/metadata.py.
 """
+import hashlib
 import json
 import os
 import pathlib
@@ -297,6 +298,18 @@ def verify_channel():
     return matching[0]["id"]
 
 
+def _check_series_rights(item):
+    meta = item.get("metadata") or {}
+    if not meta.get("series_key"):
+        return
+    rights = meta.get("narration_rights") or {}
+    if (rights.get("commercial_use") is not True
+            or not str(rights.get("evidence_reference") or "").strip()
+            or rights.get("voice") != item.get("voice")
+            or not item.get("voice")):
+        raise PermissionError("Field Notes preview only. Verify commercial narration rights for the rendered audio before upload.")
+
+
 def reserve_for_workflow(item_id, reservation):
     """Persist an approval lock before an irreversible cloud upload."""
     if not reservation:
@@ -306,17 +319,37 @@ def reserve_for_workflow(item_id, reservation):
         raise PermissionError("Only approved, non-test, not-yet-uploaded items may be reserved.")
     if not item.get("video_url"):
         raise PermissionError("No published preview asset. Re-render before uploading.")
+    _check_series_rights(item)
     budget.ensure_can_run()
     queue.mark_uploading(item_id)
     return queue.update(item_id, upload_reservation=reservation)
 
 
-def upload_approved(item_id, title=None, description=None, client_secret=None, reservation=None):
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def upload_approved(item_id, title=None, description=None, client_secret=None, reservation=None, preview_approval=None):
     """Upload one APPROVED queue item. Public after approval. Refuses unapproved or already-uploaded items."""
     cfg = config.load()
     if os.environ.get("GITHUB_ACTIONS") == "true" and not reservation:
         raise PermissionError("Cloud uploads require a persisted reservation.")
     item = queue.get(item_id)
+    binding = (item.get("metadata") or {}).get("preview_binding")
+    if binding:
+        rights = (item.get("metadata") or {}).get("narration_rights") or {}
+        reference = str(rights.get("evidence_reference") or "").strip()
+        if (rights.get("commercial_use") is not True or not reference or len(reference) > 200
+                or any(ord(c) < 32 for c in reference) or rights.get("voice") != item.get("voice")
+                or not item.get("voice")):
+            raise PermissionError("Preview upload requires valid narration-rights evidence.")
+        if not preview_approval or preview_approval != binding.get("approval_id"):
+            raise PermissionError("This item comes from a director preview. Only a fresh Approve & Upload of that exact preview can upload it.")
+    _check_series_rights(item)
     if item.get("test"):
         raise PermissionError(f"Item {item_id} is a test item and can never be uploaded.")
     if item.get("youtube_video_id"):
@@ -344,6 +377,8 @@ def upload_approved(item_id, title=None, description=None, client_secret=None, r
     try:
         budget.ensure_can_run()
         video_path = _resolve_asset(item, "video")
+        if binding and _sha256_file(video_path) != binding.get("video_sha256"):
+            raise PermissionError("The video file no longer matches the approved preview (sha256 differs). Nothing was uploaded.")
     except Exception as exc:
         if owned:
             queue.mark_upload_failed(item_id, _friendly_error(exc))

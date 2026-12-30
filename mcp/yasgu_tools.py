@@ -12,6 +12,7 @@ from pipeline import config
 
 config.load_env()
 
+from pipeline import previews as _previews
 from pipeline.budget import ensure_can_run, session, set_kill, status as budget_status
 from pipeline.captions import make_captions as _make_captions
 from pipeline.produce import render_scenes
@@ -119,6 +120,23 @@ def niche_views():
     return niche_stats()
 
 
+def create_preview_job(story: str = "why-your-brain-loves-procrastination", directors: list = None):
+    """Render local 1080x1920 previews of one shared storyboard with the chosen directors
+    ('stickman', 'realistic_footage'). Same narration and captions in each. No music. Never queues,
+    uploads or publishes. Returns job id, paths and the video sha256 needed to approve a preview."""
+    job = _previews.create_job(story, directors or list(_previews.DEFAULT_DIRECTORS))
+    return _previews.public(job)
+
+
+def list_preview_jobs():
+    """List preview jobs with per-director status and video sha256."""
+    return [_previews.public(j) for j in _previews.list_jobs()]
+
+
+def approve_preview(job_id: str, director: str, video_sha256: str):
+    """Approve one preview. Valid only for the exact video file (sha256) and storyboard. Does not publish."""
+    return _previews.public(_previews.approve(job_id, director, video_sha256))
+
 TOOLS = [
     search_stock_video,
     make_voice,
@@ -131,6 +149,9 @@ TOOLS = [
     sync_views,
     kill_switch,
     niche_views,
+    create_preview_job,
+    list_preview_jobs,
+    approve_preview,
 ]
 
 try:

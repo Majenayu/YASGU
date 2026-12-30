@@ -20,4 +20,4 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python scripts/check_secrets.py
       - run: python -m pytest -q -p no:cacheprovider
-      - run: node --check docs/app.js && node --check docs/sw.js
+      - run: node --check docs/app.js && node --check docs/sw.js && node --check docs/previews.js && node --check docs/previews-actions.js && node --check docs/previews-page.js

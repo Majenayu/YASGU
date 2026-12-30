@@ -1,0 +1,12 @@
+﻿{
+  "name": "yasgu-stickman-director",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Original Node Canvas stickman renderer for YASGU storyboards. Isolated from the Python environment.",
+  "main": "render.js",
+  "license": "MIT",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1"
+  }
+}
+
