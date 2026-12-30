@@ -277,6 +277,8 @@ def test_workflow_is_owner_only_main_only_and_serialised():
     assert inputs["director"]["options"] == ["stickman", "realistic_footage"] and inputs["decision"]["options"] == ["approve_upload", "reject"]
     job = wf["jobs"]["decide"]
     assert "github.ref == 'refs/heads/main'" in job["if"] and "github.actor == github.repository_owner" in job["if"]
+    assert "github.actor == 'Majenayush'" in job["if"]  # the owner's personal account is a write collaborator, not the repo owner
+    assert job["if"].count("github.actor") == 2  # nobody else
     assert wf["concurrency"] == {"group": "yasgu-state", "cancel-in-progress": False}
     assert wf["permissions"] == {"contents": "write", "actions": "read"}
     # inputs reach the scripts only through env, never interpolated into shell text
