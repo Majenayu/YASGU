@@ -159,7 +159,7 @@ def test_pages_csp_allows_blob_media_and_nothing_external():
     assert "media-src blob:" in home and "connect-src 'self' https://api.github.com;" in home and "script-src 'self'" in home
     js = (ROOT / "docs/director.js").read_text(encoding="utf-8")
     assert "playsinline" in js and "controls" in js and "crypto.subtle.decrypt" in js and 'crypto.subtle.digest("SHA-256"' in js
-    assert "DIRECTOR_MEDIA_KEY" in js and js.count("localStorage.setItem") == 1 and "localStorage.setItem(VER_KEY" in js  # key stays in memory
+    assert "DIRECTOR_MEDIA_KEY" in js and js.count("localStorage.setItem") == 2 and "localStorage.setItem(VER_KEY" in js and "localStorage.setItem(THEME_KEY" in js  # only cache version and theme are stored; the key stays in memory
     assert "check-runs" not in js and "watch_url" not in js and "target=\"_blank\" rel=\"noopener noreferrer\">▶" not in js
     auth = (ROOT / "docs/authorize.html").read_text(encoding="utf-8")
     assert "variables=read" in auth and "target_name=Majenayu" in auth

@@ -1,32 +1,40 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; media-src blob:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0b1020">
-<title>Director previews · awesomecontents</title>
+<meta name="theme-color" content="#0c0b0a">
+<title>Director previews - awesomecontents</title>
 <link rel="manifest" href="manifest.json?v=8">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="director.css?v=2">
+<link rel="stylesheet" href="director.css?v=3">
 </head>
 <body>
 <header class="top">
-  <div>
+  <div class="mark" aria-hidden="true">YG</div>
+  <div class="grow">
     <h1>Director previews</h1>
     <p class="sub" id="sub">Choose which version goes to YouTube.</p>
   </div>
-  <button class="icon-btn" id="refresh" type="button" aria-label="Refresh now">↻</button>
+  <div class="theme" role="group" aria-label="Colour theme">
+    <button type="button" id="theme-light" aria-pressed="false">Light</button>
+    <button type="button" id="theme-dark" aria-pressed="true">Dark</button>
+  </div>
+  <button class="icon-btn" id="refresh" type="button" aria-label="Refresh now">&#8635;</button>
+  <span class="avatar" id="avatar" hidden></span>
 </header>
 <div id="setup" class="setup" hidden></div>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Version" hidden></nav>
 <main id="cards" class="cards" aria-busy="true">
-  <p class="empty">Loading the latest previews…</p>
+  <p class="empty">Loading the latest previews...</p>
 </main>
+<div class="swipe" id="swipe" hidden aria-hidden="true"><span id="dots"></span><span>Swipe to switch view</span></div>
 <p id="status" class="sr" role="status" aria-live="polite"></p>
 <footer class="foot"><span id="who"></span></footer>
 <noscript><p class="empty">This page needs JavaScript.</p></noscript>
-<script src="director.js?v=4"></script>
+<script src="director.js?v=5"></script>
 </body>
 </html>

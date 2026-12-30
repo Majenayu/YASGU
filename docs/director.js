@@ -4,8 +4,8 @@
    The workflows re-check the owner account, hash, rights, kill switch, budget and duplicates before anything is uploaded. */
 (function () {
   "use strict";
-  const UI_VERSION = "2";
-  const DEVICE_KEY = "yasgu.device", PENDING_KEY = "yasgu.pending", VER_KEY = "yasgu.ui";
+  const UI_VERSION = "3";
+  const DEVICE_KEY = "yasgu.device", PENDING_KEY = "yasgu.pending", VER_KEY = "yasgu.ui", THEME_KEY = "yasgu.theme";
   const API = "https://api.github.com";
   const ORDER = ["stickman", "realistic_footage"];
   const NAMES = { stickman: "Stickman", realistic_footage: "Realistic footage" };
@@ -17,7 +17,7 @@
   };
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const S = { entries: [], runs: [], open: new Set(), sig: "", fetching: false, deferred: false };
+  const S = { entries: [], runs: [], open: new Set(), sig: "", fetching: false, deferred: false, active: 0, lost: {} };
 
   function repo() {
     const m = /^([^.]+)\.github\.io$/.exec(location.hostname), seg = location.pathname.split("/")[1];
@@ -163,20 +163,24 @@
     const runs = runsFor(e), latest = runs[0], p = pend(), k = keyOf(e), mine = p[k];
     if (latest && latest.status !== "completed") return { kind: "busy", action: kindOf(latest), stage: latest.status === "queued" ? 0 : 1, run: latest };
     if (mine && Date.now() - mine.ts < 150000 && !(latest && Date.parse(latest.created_at) >= mine.ts - 5000)) return { kind: "busy", action: mine.action, stage: 0 };
-    if (mine) { delete p[k]; setPend(p); }
+    if (mine) {
+      delete p[k]; setPend(p);
+      if (!(latest && Date.parse(latest.created_at) >= mine.ts - 5000)) S.lost[k] = "GitHub did not start the " + ({ regenerate: "regenerate", reject: "reject", approve_upload: "upload" }[mine.action] || "request") + " run. Nothing changed. Check that this device is still authorized, then try again.";
+    }
     if (e.status === "uploaded") return { kind: "uploaded" };
     if (e.status === "uploading") return { kind: "busy", action: "approve_upload", stage: 1 };
     if (e.status === "uncertain") return { kind: "uncertain" };
     if (latest && latest.conclusion === "success" && kindOf(latest) === "reject" && e.status === "awaiting_review") return { kind: "busy", action: "reject", stage: 2 };
     if (latest && latest.conclusion === "success" && kindOf(latest) === "approve_upload" && e.status === "awaiting_review") return { kind: "busy", action: "approve_upload", stage: 2 };
-    if (e.status === "rejected") return { kind: "rejected" };
+    if (e.status === "rejected") return { kind: "rejected", lostMsg: S.lost[k] };
     const failed = latest && ["failure", "skipped", "cancelled", "timed_out"].includes(latest.conclusion) ? latest : null;
-    return { kind: "pending", failed };
+    return { kind: "pending", failed, lostMsg: S.lost[k] };
   }
 
   function stepsHtml(action, stage) {
     return `<ol class="steps">${STEPS[action].map((t, i) => `<li class="${i < stage ? "done" : i === stage ? "now" : ""}"><span class="dot"></span>${esc(t)}</li>`).join("")}</ol>`;
   }
+  function lostHtml(st) { return st.lostMsg ? `<div class="result bad" role="alert"><strong>That did not start.</strong><p>${esc(st.lostMsg)}</p></div>` : ""; }
   function ytLink(u) { return /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(u || "") ? u : ""; }
 
   function cardHtml(e, st) {
@@ -185,26 +189,28 @@
     const pill = { busy: ["Working…", "busy"], uploaded: ["Uploaded", "ok"], rejected: ["Rejected", "bad"], uncertain: ["Check YouTube", "warn"], pending: [(e.generation || 1) > 1 ? "New version" : "Needs your decision", "warn"] }[st.kind];
     let h = `<article class="card" data-key="${esc(k)}" aria-labelledby="n-${esc(e.director)}"><div class="head"><h2 class="name" id="n-${esc(e.director)}">${esc(name)}</h2><span class="pill ${pill[1]}">${esc(pill[0])}</span></div>
       <div class="title">${esc(m.title || e.topic)}</div><div class="meta">${esc(e.duration)} seconds${(e.generation || 1) > 1 ? " · version " + esc(e.generation) : ""}</div>
+      <div class="chips"><span class="chip">${esc(e.director === "stickman" ? "Stickman" : "Realistic")}</span><span class="chip">9:16 Vertical</span><span class="chip">Take ${esc(e.generation || 1)}</span></div>
       ${st.kind === "uploaded" ? "" : playerHtml(e, name)}
       <details data-d="${esc(e.director)}" ${S.open.has(e.director) ? "open" : ""}><summary>Title, description and tags</summary><p class="desc">${esc(m.description || "")}</p><p class="desc">Tags: ${esc((m.tags || []).join(", "))}</p></details>`;
     if (st.kind === "busy") {
-      h += `<div class="result" role="status"><strong>${esc({ approve_upload: "Approved. Uploading this video to YouTube.", reject: "Rejecting this version.", regenerate: "Making a fresh version." }[st.action] || "Working.")}</strong>${stepsHtml(st.action, st.stage)}${st.run ? `<p class="hint"><a href="${esc(st.run.html_url)}" target="_blank" rel="noopener noreferrer">Live progress on GitHub</a></p>` : ""}</div>`;
+      h += `<div class="result busy" role="status"><strong>${esc({ approve_upload: "Approved. Uploading this video to YouTube.", reject: "Rejecting this version.", regenerate: "Making a fresh version." }[st.action] || "Working.")}</strong>${stepsHtml(st.action, st.stage)}${st.run ? `<p class="hint"><a href="${esc(st.run.html_url)}" target="_blank" rel="noopener noreferrer">Live progress on GitHub</a></p>` : ""}</div>`;
     } else if (st.kind === "uploaded") {
       const u = ytLink(e.youtube_url);
-      h += `<div class="result ok"><strong>Uploaded to YouTube ✓</strong>${u ? `<p><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">Open the video on YouTube</a></p>` : ""}</div>`;
+      h += `<div class="result ok"><strong>Uploaded to YouTube</strong>${u ? `<p><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">Open the video on YouTube</a></p>` : ""}</div>`;
     } else if (st.kind === "uncertain") {
       const why = e.notice && e.notice.message ? `<p>${esc(e.notice.message)}</p>` : "";
       h += `<div class="result warn"><strong>Check YouTube before doing anything else.</strong>${why}<p>This version is locked so it cannot be uploaded twice.</p></div>`;
     } else if (st.kind === "rejected") {
-      h += `<div class="result bad"><strong>Rejected.</strong> This version will not be uploaded.</div>
-        <div><button class="btn" data-act="regenerate" data-key="${esc(k)}" aria-describedby="rg-${esc(e.director)}">↻ Regenerate</button><p class="hint" id="rg-${esc(e.director)}">Renders only ${esc(name)} again. It comes back as a new version waiting for your decision.</p></div>`;
+      h += lostHtml(st) + `<div class="result bad"><strong>Rejected.</strong> This version will not be uploaded.</div>
+        <div><button class="btn" data-act="regenerate" data-key="${esc(k)}" aria-describedby="rg-${esc(e.director)}"><span class="ico" aria-hidden="true">&#8635;</span> Regenerate</button><p class="hint" id="rg-${esc(e.director)}">Renders only ${esc(name)} again. It comes back as a new version waiting for your decision.</p></div>`;
     } else {
+      if (st.lostMsg) h += lostHtml(st);
       if (st.failed) { const why = failureText(st.failed, e); h += `<div class="result bad" id="f-${esc(e.director)}"><strong>That did not go through.</strong><p>${esc(why)}</p></div>`; }
       else if ((e.generation || 1) > 1) h += `<div class="result ok"><strong>Fresh version ready.</strong> Earlier decisions do not apply to it.</div>`;
-      h += `<div><button class="btn approve" data-act="approve_upload" data-key="${esc(k)}" aria-describedby="ap-${esc(e.director)}">✓ Approve and upload</button>
+      h += `<div><button class="btn approve" data-act="approve_upload" data-key="${esc(k)}" aria-describedby="ap-${esc(e.director)}">Approve &amp; upload</button>
         <p class="hint" id="ap-${esc(e.director)}"><strong>Uploads this exact video to YouTube as ${esc(vis.toUpperCase())} on ${esc(chan)} right away.</strong> No further confirmation.</p></div>
-        <div class="row"><div><button class="btn reject" data-act="reject" data-key="${esc(k)}" aria-describedby="rj-${esc(e.director)}">✕ Reject</button><p class="hint" id="rj-${esc(e.director)}">Never uploads this one.</p></div>
-        <div><button class="btn" data-act="regenerate" data-key="${esc(k)}" aria-describedby="rg-${esc(e.director)}">↻ Regenerate</button><p class="hint" id="rg-${esc(e.director)}">Renders only this version again.</p></div></div>`;
+        <div class="row"><div><button class="btn reject" data-act="reject" data-key="${esc(k)}" aria-describedby="rj-${esc(e.director)}">Reject</button><p class="hint" id="rj-${esc(e.director)}">Never uploads this one.</p></div>
+        <div><button class="btn" data-act="regenerate" data-key="${esc(k)}" aria-describedby="rg-${esc(e.director)}"><span class="ico" aria-hidden="true">&#8635;</span> Regenerate</button><p class="hint" id="rg-${esc(e.director)}">Renders only this version again.</p></div></div>`;
     }
     return h + "</article>";
   }
@@ -212,7 +218,7 @@
   async function draw(force) {
     const shown = latestPerDirector(S.entries), cards = $("cards");
     const states = shown.map((e) => [e, stateOf(e)]);
-    const sig = JSON.stringify([states.map(([e, s]) => [keyOf(e), e.status, s.kind, s.action, s.stage, s.failed && s.failed.id, e.notice && e.notice.run_id]), !!device()]);
+    const sig = JSON.stringify([states.map(([e, s]) => [keyOf(e), e.status, s.kind, s.action, s.stage, s.failed && s.failed.id, s.lostMsg, e.notice && e.notice.run_id]), !!device()]);
     if (sig === S.sig) return;
     if (anyPlaying() && !force) { S.deferred = true; return; } // never interrupt the owner while a preview plays
     S.sig = sig; S.deferred = false;
@@ -226,6 +232,7 @@
     $("who").innerHTML = d ? `Decisions are sent as ${esc(d.login)} · <a href="authorize.html#forget">Remove this device</a>` : "";
     const busy = states.some(([, s]) => s.kind === "busy");
     $("status").textContent = busy ? "Working on your decision." : "";
+    chrome(shown, states);
     attachPlayers();
   }
 
@@ -285,6 +292,54 @@
     const busy = Object.keys(pend()).length > 0 || S.runs.some((r) => r.status !== "completed");
     timer = setTimeout(async () => { if (!document.hidden) await tick(); schedule(busy ? 4000 : 30000); }, ms == null ? (busy ? 4000 : 30000) : ms);
   }
+
+
+  /* ---------- phone layout: segmented tabs, swipe dots, header line, theme ---------- */
+  const SHORT = { stickman: "Stickman", realistic_footage: "Realistic" };
+  function chrome(shown, states) {
+    const tabs = $("tabs"), cards = $("cards");
+    if (S.active >= shown.length) S.active = 0;
+    tabs.hidden = shown.length < 2;
+    tabs.innerHTML = shown.map((e, i) => `<button class="tab" type="button" role="tab" data-tab="${i}" aria-selected="${i === S.active}">${esc(SHORT[e.director] || e.director)}</button>`).join("");
+    $("swipe").hidden = shown.length < 2;
+    $("dots").innerHTML = shown.map((e, i) => `<i class="${i === S.active ? "on" : ""}"></i>`).join("");
+    const waiting = states.filter(([, s]) => s.kind === "pending" || s.kind === "rejected").length;
+    $("sub").textContent = shown.length ? "awesomecontents - " + (shown[0].topic || "") : "Choose which version goes to YouTube.";
+    const d = device(), av = $("avatar");
+    av.hidden = !d; av.textContent = d ? String(d.login || "?").slice(0, 1) : "";
+    if (cards.clientWidth) cards.scrollLeft = S.active * (cards.clientWidth + 12);
+    return waiting;
+  }
+  function goTo(i) {
+    const cards = $("cards");
+    S.active = i;
+    cards.scrollTo({ left: i * (cards.clientWidth + 12), behavior: "smooth" });
+    document.querySelectorAll(".tab").forEach((t, n) => t.setAttribute("aria-selected", String(n === i)));
+    document.querySelectorAll("#dots i").forEach((d, n) => d.classList.toggle("on", n === i));
+  }
+  function applyTheme(t) {
+    document.documentElement.dataset.theme = t;
+    $("theme-light").setAttribute("aria-pressed", String(t === "light"));
+    $("theme-dark").setAttribute("aria-pressed", String(t === "dark"));
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.content = t === "light" ? "#f6f2ec" : "#0c0b0a";
+  }
+  (function initTheme() {
+    let t = null;
+    try { t = localStorage.getItem(THEME_KEY); } catch (e) { /* ignore */ }
+    if (t !== "light" && t !== "dark") t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    applyTheme(t);
+    for (const n of ["light", "dark"]) $("theme-" + n).addEventListener("click", () => { applyTheme(n); localStorage.setItem(THEME_KEY, n); });
+  })();
+  document.addEventListener("click", (ev) => { const b = ev.target.closest(".tab[data-tab]"); if (b) goTo(Number(b.dataset.tab)); });
+  let scrollTimer = null;
+  $("cards").addEventListener("scroll", () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      const c = $("cards"), i = Math.round(c.scrollLeft / (c.clientWidth + 12));
+      if (c.scrollWidth > c.clientWidth + 4 && i !== S.active && i >= 0) goTo(i);
+    }, 90);
+  }, { passive: true });
 
   document.addEventListener("toggle", (ev) => { const d = ev.target; if (d.tagName === "DETAILS" && d.dataset.d) { d.open ? S.open.add(d.dataset.d) : S.open.delete(d.dataset.d); } }, true);
   document.addEventListener("click", onTap);
