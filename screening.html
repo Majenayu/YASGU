@@ -28,10 +28,11 @@ const episodes = [
 ['ramp','Why loading ramps take up so much space'],
 ['hydraulics','How a small piston lifts a heavy load'],
 ['wheel','Why a wide knob is easier to turn'],
-['film','Where does the extra force come from? Five machines explained']]
+['film','Where does the extra force come from? Five machines explained'],
+['kingfisher',"Why a bullet train borrowed a bird's beak"]]
 episodes.forEach(([id,name],i)=>{
  const b=document.createElement('button')
- b.innerHTML='<span>'+(i===5?'DOCUMENTARY':'SHORT 0'+(i+1))+'</span>'+name
+ b.innerHTML='<span>'+(i===5?'DOCUMENTARY':i===6?'SHORT 06 · BIOLOGY + DESIGN':'SHORT 0'+(i+1))+'</span>'+name
  document.querySelector('nav').append(b)
  b.onclick=()=>{
   document.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b))

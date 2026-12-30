@@ -42,9 +42,9 @@ def machine(key, t):
 
     p = .5-.5*math.cos(t*math.pi/4)
     if key == "lever":
-        a = -.78+p*1.48
+        a = -.42+p*.96
         for r in (195,390):
-            d.arc((147-r,239-r,147+r,239+r),-45,41,STEEL,3)
+            d.arc((147-r,239-r,147+r,239+r),-25,31,STEEL,3)
         line([(147,239),polar(147,239,390,a)],INK,26)
         dot(147,239,67,STEEL)
         d.regular_polygon((147,239,46),6,rotation=-math.degrees(a),fill=MINT)
@@ -123,7 +123,10 @@ def frame(key, t, caption, progress, wide=False, section=0):
     name,left,right=LABELS[key]
     x=38
     d.text((x,32),"FIELD NOTES    /    MECHANICS",MINT,font(16))
-    d.text((x,75),name,INK,font(37))
+    title_size = 37
+    while d.textlength(name,font(title_size)) > (354 if wide else 458):
+        title_size -= 1
+    d.text((x,75),name,INK,font(title_size))
     art=machine(key,t)
     if wide:
         im.paste(art.resize((540,405)),(410,17))
