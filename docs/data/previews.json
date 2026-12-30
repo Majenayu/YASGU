@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-30T13:09:59",
+  "updated": "2026-12-30T13:54:28",
   "entries": [
     {
       "job_id": "5ae6ca41",
@@ -44,7 +44,9 @@
       "status": "awaiting_review",
       "asset_tag": "preview-5ae6ca41-stickman-da2168026af5",
       "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-stickman-da2168026af5",
-      "published": "2026-12-30T13:09:15"
+      "bundle_tag": "job-5ae6ca41",
+      "published": "2026-12-30T13:54:21",
+      "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-af822a0e5c8b213fadfa"
     },
     {
       "job_id": "5ae6ca41",
@@ -125,7 +127,9 @@
       "status": "awaiting_review",
       "asset_tag": "preview-5ae6ca41-realistic_footage-fa24c81da322",
       "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-realistic_footage-fa24c81da322",
-      "published": "2026-12-30T13:09:15"
+      "bundle_tag": "job-5ae6ca41",
+      "published": "2026-12-30T13:54:21",
+      "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-98f5c139a4084f6008e6"
     }
   ]
 }

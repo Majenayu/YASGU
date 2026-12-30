@@ -59,6 +59,7 @@ jobs:
       VIDEO_SHA256: ${{ inputs.video_sha256 }}
       COMMERCIAL_USE: ${{ inputs.commercial_use }}
       RIGHTS_EVIDENCE: ${{ inputs.rights_evidence }}
+      STANDING_RIGHTS_EVIDENCE: ${{ vars.DIRECTOR_RIGHTS_EVIDENCE }}
       GH_TOKEN: ${{ github.token }}
       YOUTUBE_CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID || vars.YOUTUBE_CHANNEL_ID }}
     steps:

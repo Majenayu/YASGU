@@ -140,9 +140,9 @@ def _find(item_id):
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    index = DOCS_DIR / "index.html"
+    index = DOCS_DIR / "studio.html"  # the full local studio; the public Pages home is the director-only screen
     if not index.exists():
-        return HTMLResponse("<h1>YASGU</h1><p>docs/index.html not found.</p>", status_code=404)
+        return HTMLResponse("<h1>YASGU</h1><p>docs/studio.html not found.</p>", status_code=404)
     return HTMLResponse(index.read_text(encoding="utf-8"))
 
 

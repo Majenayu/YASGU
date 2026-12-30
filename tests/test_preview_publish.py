@@ -762,16 +762,16 @@ def test_frontend_files_are_wired_and_hold_no_secret():
     assert "localStorage.setItem(BASE_KEY" in js and js.count("localStorage") == 2  # only the backend address
     assert "owner token" in js.lower() and "YASGU_OWNER_TOKEN" not in js
     assert "Approve &amp; Upload" in js and "regenerate" in js and "reject" in js and "data-pv=\"upload\"" in js
-    assert "previews.js" in (DOCS / "index.html").read_text(encoding="utf-8", errors="replace")
+    assert "previews.js" in (DOCS / "studio.html").read_text(encoding="utf-8", errors="replace")  # hidden local studio
     assert 'previews: window.vPreviews' in (DOCS / "app.js").read_text(encoding="utf-8")
     page = (DOCS / "previews.html").read_text(encoding="utf-8")
-    assert "Content-Security-Policy" in page and "<script>" not in page
+    assert 'url=./' in page and "<script" not in page  # old entrypoint now leads to the director screen
 
 
 def test_frontend_syntax():
     node = shutil.which("node")
     if not node:
         pytest.skip("node not installed")
-    for f in ("previews.js", "previews-page.js", "app.js"):
+    for f in ("previews.js", "app.js"):
         r = subprocess.run([node, "--check", str(DOCS / f)], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
