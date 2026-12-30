@@ -192,6 +192,6 @@ def test_director_screen_and_inline_player_in_a_real_browser(videos, tmp_path):
                                                          "realistic_footage": [videos["r1"][1], videos["r2"][1]]}}))
     out = pathlib.Path(os.environ.get("YASGU_UI_SHOTS") or tmp_path / "shots")
     r = subprocess.run([node, str(ROOT / "tests/ui/director_ui_check.mjs"), chrome, str(docs), str(out), str(fixture)],
-                       capture_output=True, text=True, timeout=900)
+                       capture_output=True, text=True, timeout=420)
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-1500:]
     assert "checks passed" in r.stdout and (out / "mobile-player.png").exists() and (out / "desktop-player.png").exists()

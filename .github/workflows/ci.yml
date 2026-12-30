@@ -19,5 +19,5 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core
       - run: pip install -r requirements.txt
       - run: python scripts/check_secrets.py
-      - run: python -m pytest -q -p no:cacheprovider
+      - run: python -m pytest -q -p no:cacheprovider -o faulthandler_timeout=300
       - run: node --check docs/app.js && node --check docs/sw.js && node --check docs/previews.js && node --check docs/director.js && node --check docs/authorize.js
