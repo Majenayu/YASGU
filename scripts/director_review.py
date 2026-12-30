@@ -54,16 +54,17 @@ def main(argv=None):
             e = remote.finish_upload(env["ITEM_ID"], env["APPROVAL_ID"])
             print(f"UPLOADED {e['director']} {e['job_id']}: {e.get('youtube_url')}")
             return 0
+    except upload.UploadIncomplete as exc:  # subclass of UploadUncertain: must come first
+        text = getattr(exc, "note", None) or upload.INCOMPLETE_NOTE
+        remote.record_notice(job, director, env.get("GITHUB_RUN_ID"), mode, text)
+        print(f"::error::{exc}")
+        print(f"UPLOAD INCOMPLETE, NEEDS LINK CHECK: {exc}")
+        return 2
     except upload.UploadUncertain as exc:
         remote.record_notice(job, director, env.get("GITHUB_RUN_ID"), mode, "The upload reply was lost. Check YouTube before doing anything else.")
         print(f"::error::Upload outcome unknown ({exc}). Do not upload again; link the existing YouTube video id.")
         print("NEEDS LINK CHECK: do NOT upload again; link the existing YouTube video id.")
         return 2
-    except upload.UploadIncomplete as exc:
-        remote.record_notice(job, director, env.get("GITHUB_RUN_ID"), mode, upload.INCOMPLETE_NOTE)
-        print(f"::error::{exc}")
-        print(f"UPLOAD INCOMPLETE: {exc}")
-        return 1
     except Exception as exc:  # noqa: BLE001
         safe = isinstance(exc, (remote.RemoteError, PermissionError)) or type(exc).__name__ in ("KillSwitchOn", "BudgetExceeded")
         if mode == "upload":

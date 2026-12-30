@@ -26,30 +26,30 @@ class FakeResumable(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         FakeResumable.total = int(self.headers.get("X-Upload-Content-Length", "0"))
         self.rfile.read(int(self.headers.get("Content-Length", "0") or 0))
+        FakeResumable.log.append(("POST", 200))  # logged before replying so the client never races the log
         self.send_response(200)
         self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/upload/session1")
         self.send_header("Content-Length", "0")
         self.end_headers()
-        FakeResumable.log.append(("POST", 200))
 
     def do_PUT(self):
         n = int(self.headers.get("Content-Length", "0"))
         self.rfile.read(n)
         FakeResumable.received += n
         if FakeResumable.received < FakeResumable.total:
+            FakeResumable.log.append(("PUT", 308))
             self.send_response(308)  # "Resume Incomplete": no Location header, exactly like YouTube
             self.send_header("Range", f"bytes=0-{FakeResumable.received - 1}")
             self.send_header("Content-Length", "0")
             self.end_headers()
-            FakeResumable.log.append(("PUT", 308))
             return
         body = json.dumps({"id": "LOCALVID123"}).encode()
+        FakeResumable.log.append(("PUT", 200))  # record before replying so the client never races the log
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
-        FakeResumable.log.append(("PUT", 200))
 
 
 @pytest.fixture
@@ -185,17 +185,38 @@ def _item(tmp_path, size):
 
 
 @pytest.mark.parametrize("fail_at", [1, 2, 3])
-def test_failure_before_the_last_chunk_is_incomplete_not_uncertain(tmp_path, monkeypatch, fail_at):
+def test_failure_before_the_last_chunk_is_locked_because_youtube_keeps_a_record(tmp_path, monkeypatch, fail_at):
+    """Run 52714315655 left public record mPdZbhgk7GA (uploaded, never processed) after only chunk 1 of 4."""
     size = upload.CHUNK_SIZE * 3 + 10  # 4 chunks
     item, _ = _item(tmp_path, size)
     req = FakeReq(size, fail_at_chunk=fail_at, exc=REDIRECT)
     monkeypatch.setattr(upload, "_youtube_service", lambda client_secret=None: FakeYT(req))
     with pytest.raises(upload.UploadIncomplete) as err:
         upload.upload_approved(item["id"])
-    assert "did not create a video" in str(err.value)
+    assert isinstance(err.value, upload.UploadUncertain) and "Do not approve again" in str(err.value)
     after = queue.get(item["id"])
-    assert after["status"] == "approved" and after["youtube_video_id"] is None
-    assert after["upload_note"] == upload.INCOMPLETE_NOTE and "Nothing reached YouTube" not in after["upload_note"]
+    assert after["status"] == "needs_link_check" and after["youtube_video_id"] is None
+    assert "Nothing reached YouTube" not in (after["upload_note"] or "")
+    monkeypatch.setattr(upload, "_youtube_service", lambda client_secret=None: (_ for _ in ()).throw(AssertionError("must not upload again")))
+    with pytest.raises(RuntimeError, match="needs link check"):
+        upload.upload_approved(item["id"])
+
+
+def test_incomplete_upload_names_the_partial_record_found_on_the_channel(tmp_path, monkeypatch):
+    import datetime
+    size = upload.CHUNK_SIZE * 3 + 10
+    item, _ = _item(tmp_path, size)
+    title = upload.metadata_mod.for_item(queue.get(item["id"]))["title"]
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+    partial = [{"snippet": {"title": title, "publishedAt": now, "resourceId": {"videoId": "mPdZbhgk7GA"}}}]
+    req = FakeReq(size, fail_at_chunk=1, exc=REDIRECT)
+    monkeypatch.setattr(upload, "_youtube_service", lambda client_secret=None: FakeYT(req, partial))
+    with pytest.raises(upload.UploadIncomplete) as err:
+        upload.upload_approved(item["id"])
+    assert err.value.partial_video_id == "mPdZbhgk7GA" and "mPdZbhgk7GA" in err.value.note
+    after = queue.get(item["id"])
+    assert after["status"] == "needs_link_check" and after["youtube_video_id"] is None  # a broken record is not "uploaded"
+    assert "mPdZbhgk7GA" in after["upload_note"]
 
 
 def test_failure_on_the_last_chunk_is_uncertain_and_locked(tmp_path, monkeypatch):
@@ -272,18 +293,20 @@ def _run_upload(monkeypatch, tmp_path, exc_chunk, size_chunks=4):
     return script.main(["upload"]), item
 
 
-def test_incident_first_chunk_failure_is_reported_accurately_and_retry_needs_a_new_approval(manifest, tmp_path, monkeypatch, capsys):
+def test_incident_first_chunk_failure_locks_the_card_so_a_second_approval_cannot_duplicate(manifest, tmp_path, monkeypatch, capsys):
+    """Replays 52714315655 followed by the second approval 52727549541 that created duplicate 9wb5h3QnbN0."""
     code, item = _run_upload(monkeypatch, tmp_path, exc_chunk=1)
     out = capsys.readouterr().out
-    assert code == 1 and "UPLOAD INCOMPLETE" in out
+    assert code == 2 and "NEEDS LINK CHECK" in out
     e = entry("stickman")
-    assert e["status"] == "awaiting_review" and e["notice"]["run_id"] == "52714315655"
-    assert "did not create a video" in e["notice"]["message"] and "Nothing was uploaded" not in e["notice"]["message"]
-    assert queue.get(item)["status"] == "rejected" and queue.get(item)["youtube_video_id"] is None  # old item closed
-    # a retry is a brand-new approval with its own reservation; the closed item never uploads again
+    assert e["status"] == "uncertain" and e["notice"]["run_id"] == "52714315655"
+    assert "Do not approve again" in e["notice"]["message"] and "Nothing was uploaded" not in e["notice"]["message"]
+    assert queue.get(item)["status"] == "needs_link_check"
+    # the second approval is refused before any download, reservation or upload
     monkeypatch.setattr(upload, "_youtube_service", lambda client_secret=None: (_ for _ in ()).throw(AssertionError("no upload")))
-    with pytest.raises(PermissionError):
-        upload.upload_approved(item, reservation="52714315655-1", preview_approval="52714315655-1")
+    with pytest.raises(remote.RemoteError, match="may already be on YouTube"):
+        remote.prepare_upload("job1", "stickman", e["sha256"], True, RIGHTS, asset(tmp_path, "stickman"), "52727549541-1")
+    assert len(queue.list_items()) == 1
 
 
 def test_incident_on_the_last_chunk_locks_the_card(manifest, tmp_path, monkeypatch, capsys):
@@ -294,3 +317,23 @@ def test_incident_on_the_last_chunk_locks_the_card(manifest, tmp_path, monkeypat
     assert queue.get(item)["status"] == "needs_link_check"
     with pytest.raises(remote.RemoteError, match="may already be on YouTube"):
         remote.prepare_upload("job1", "stickman", e["sha256"], True, RIGHTS, asset(tmp_path, "stickman"), "2-1")
+
+
+# ---------------- stale checkout (run 52727568387) ----------------
+
+def test_every_state_writing_workflow_checks_out_the_branch_tip():
+    """Queued runs in the yasgu-state group used to check out the commit they were queued on, missing the previous
+    run's reservation and outcome (regenerate 52727568387 hit a merge conflict; a stale approval could duplicate)."""
+    import yaml
+    root = pathlib.Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    checked = []
+    for f in sorted(root.glob("*.yml")):
+        wf = yaml.safe_load(f.read_text(encoding="utf-8"))
+        if (wf.get("concurrency") or {}).get("group") != "yasgu-state":
+            continue
+        for job in wf["jobs"].values():
+            for step in job["steps"]:
+                if str(step.get("uses", "")).startswith("actions/checkout"):
+                    assert (step.get("with") or {}).get("ref") == "${{ github.ref }}", f.name
+                    checked.append(f.name)
+    assert len(checked) >= 7
