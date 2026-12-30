@@ -22,3 +22,5 @@ jobs:
         env:
           YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
         run: python -c "from pipeline.upload import verify_channel; print('Channel verified:', verify_channel())"
+      - name: Inventory public videos
+        run: python -m scripts.channel_report
