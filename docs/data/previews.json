@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "updated": "2026-12-30T13:09:59",
+  "entries": [
+    {
+      "job_id": "5ae6ca41",
+      "director": "stickman",
+      "topic": "Why Your Brain Loves Procrastination",
+      "sha256": "da2168026af5195f9706e1f5becc0444305236590620dc65bd0f31323ea75b61",
+      "duration": 20.0,
+      "voice": "en-US-GuyNeural",
+      "generation": 1,
+      "storyboard_hash": "5570d6e9f8d4c2757bebe99d487d086c9464bd02e04d38ac7996ebf7fd697834",
+      "script": "Why does your brain love procrastination? Starting a hard task feels uncomfortable, so your brain hunts for relief. Scrolling pays you instantly, while the deadline waits for later. Each delay feels good, so the habit grows. Break the loop. Work for just two minutes, and momentum begins.",
+      "meta": {
+        "channel": "awesomecontents",
+        "title": "Why Your Brain Loves Procrastination #Shorts",
+        "description": "Why does your brain love procrastination? Starting a hard task feels uncomfortable, so your brain hunts for relief. Scrolling pays you instantly, while the deadline waits for later. Each delay feels good, so the habit grows. Break the loop. Work for just two minutes, and momentum begins.\n\n#facts #Shorts #awesomecontents\n\nVisuals include original animated illustrations by YASGU Studio (not live-action footage).",
+        "hashtags": [
+          "#facts",
+          "#Shorts",
+          "#awesomecontents"
+        ],
+        "tags": [
+          "facts",
+          "shorts",
+          "awesomecontents",
+          "why your brain loves procrasti",
+          "daily shorts",
+          "en"
+        ],
+        "thumbnail_text": "WHY YOUR BRAIN LOVES PROCRASTINATION",
+        "watermark": "awesomecontents",
+        "privacy": "public",
+        "made_for_kids": false,
+        "category_id": "22",
+        "series_key": "director_preview"
+      },
+      "credits": [
+        {
+          "source": "original_motion_graphic"
+        }
+      ],
+      "status": "awaiting_review",
+      "asset_tag": "preview-5ae6ca41-stickman-da2168026af5",
+      "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-stickman-da2168026af5",
+      "published": "2026-12-30T13:09:15"
+    },
+    {
+      "job_id": "5ae6ca41",
+      "director": "realistic_footage",
+      "topic": "Why Your Brain Loves Procrastination",
+      "sha256": "fa24c81da322461b5eb7d743836f91924daac5547ea89960e0fe42a57d95265e",
+      "duration": 20.0,
+      "voice": "en-US-GuyNeural",
+      "generation": 1,
+      "storyboard_hash": "5570d6e9f8d4c2757bebe99d487d086c9464bd02e04d38ac7996ebf7fd697834",
+      "script": "Why does your brain love procrastination? Starting a hard task feels uncomfortable, so your brain hunts for relief. Scrolling pays you instantly, while the deadline waits for later. Each delay feels good, so the habit grows. Break the loop. Work for just two minutes, and momentum begins.",
+      "meta": {
+        "channel": "awesomecontents",
+        "title": "Why Your Brain Loves Procrastination #Shorts",
+        "description": "Why does your brain love procrastination? Starting a hard task feels uncomfortable, so your brain hunts for relief. Scrolling pays you instantly, while the deadline waits for later. Each delay feels good, so the habit grows. Break the loop. Work for just two minutes, and momentum begins.\n\n#facts #Shorts #awesomecontents\n\nFootage credits:\n7 Tesla MRI of the ex vivo human brain at 100 micron resolution (axial, coronal, sagittal and descri | Edlow, Brian L., Massachusetts General Hospital Mareyam, Azma, Massachusetts General Hospital Horn,  | https://commons.wikimedia.org/wiki/File:7_Tesla_MRI_of_the_ex_vivo_human_brain_at_100_micron_resolution_(axial,_coronal,_sagittal_and_descriptive_summary).webm | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | Edited/cropped for this video\nHunt and peck typing — Monkeytype benchmark.webm | C40115 | https://commons.wikimedia.org/wiki/File:Hunt_and_peck_typing_%E2%80%94_Monkeytype_benchmark.webm | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0 | Edited/cropped for this video\nUsing two computer screens in a laptop for Tamil Wikisource external view.webm | Info-farmer | https://commons.wikimedia.org/wiki/File:Using_two_computer_screens_in_a_laptop_for_Tamil_Wikisource_external_view.webm | CC0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en | Edited/cropped for this video\nStrasbourg Astronomical Clock - Video.webm | [1] | https://commons.wikimedia.org/wiki/File:Strasbourg_Astronomical_Clock_-_Video.webm | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | Edited/cropped for this video\nSunday Morning Espresso Routine - Grind + distribute + tamp + extraction (15-Second Abridged Version | Scott Schiller from San Francisco, CA, USA | https://commons.wikimedia.org/wiki/File:Sunday_Morning_Espresso_Routine_-_Grind_%2B_distribute_%2B_tamp_%2B_extraction_(15-Second_Abridged_Version).webm | CC BY 2.0 | https://creativecommons.org/licenses/by/2.0 | Edited/cropped for this video",
+        "hashtags": [
+          "#facts",
+          "#Shorts",
+          "#awesomecontents"
+        ],
+        "tags": [
+          "facts",
+          "shorts",
+          "awesomecontents",
+          "why your brain loves procrasti",
+          "daily shorts",
+          "en"
+        ],
+        "thumbnail_text": "WHY YOUR BRAIN LOVES PROCRASTINATION",
+        "watermark": "awesomecontents",
+        "privacy": "public",
+        "made_for_kids": false,
+        "category_id": "22",
+        "series_key": "director_preview"
+      },
+      "credits": [
+        {
+          "source": "wikimedia_commons",
+          "title": "7 Tesla MRI of the ex vivo human brain at 100 micron resolution (axial, coronal, sagittal and descriptive summary).webm",
+          "creator": "Edlow, Brian L., Massachusetts General Hospital Mareyam, Azma, Massachusetts General Hospital Horn, Andreas, Charité Polimeni, Jonathan R., Massachusetts Genera",
+          "license": "CC0",
+          "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+          "page_url": "https://commons.wikimedia.org/wiki/File:7_Tesla_MRI_of_the_ex_vivo_human_brain_at_100_micron_resolution_(axial,_coronal,_sagittal_and_descriptive_summary).webm"
+        },
+        {
+          "source": "wikimedia_commons",
+          "title": "Hunt and peck typing — Monkeytype benchmark.webm",
+          "creator": "C40115",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0",
+          "page_url": "https://commons.wikimedia.org/wiki/File:Hunt_and_peck_typing_%E2%80%94_Monkeytype_benchmark.webm"
+        },
+        {
+          "source": "wikimedia_commons",
+          "title": "Using two computer screens in a laptop for Tamil Wikisource external view.webm",
+          "creator": "Info-farmer",
+          "license": "CC0",
+          "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+          "page_url": "https://commons.wikimedia.org/wiki/File:Using_two_computer_screens_in_a_laptop_for_Tamil_Wikisource_external_view.webm"
+        },
+        {
+          "source": "wikimedia_commons",
+          "title": "Strasbourg Astronomical Clock - Video.webm",
+          "creator": "[1]",
+          "license": "CC BY 2.0",
+          "license_url": "https://creativecommons.org/licenses/by/2.0",
+          "page_url": "https://commons.wikimedia.org/wiki/File:Strasbourg_Astronomical_Clock_-_Video.webm"
+        },
+        {
+          "source": "wikimedia_commons",
+          "title": "Sunday Morning Espresso Routine - Grind + distribute + tamp + extraction (15-Second Abridged Version).webm",
+          "creator": "Scott Schiller from San Francisco, CA, USA",
+          "license": "CC BY 2.0",
+          "license_url": "https://creativecommons.org/licenses/by/2.0",
+          "page_url": "https://commons.wikimedia.org/wiki/File:Sunday_Morning_Espresso_Routine_-_Grind_%2B_distribute_%2B_tamp_%2B_extraction_(15-Second_Abridged_Version).webm"
+        }
+      ],
+      "status": "awaiting_review",
+      "asset_tag": "preview-5ae6ca41-realistic_footage-fa24c81da322",
+      "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-realistic_footage-fa24c81da322",
+      "published": "2026-12-30T13:09:15"
+    }
+  ]
+}
