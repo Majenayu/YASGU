@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-30T10:58:23",
+  "updated": "2026-12-30T13:30:06",
   "entries": [
     {
       "job_id": "5ae6ca41",
@@ -59,10 +59,10 @@
       "job_id": "5ae6ca41",
       "director": "realistic_footage",
       "topic": "Why Your Brain Loves Procrastination",
-      "sha256": "d267c88e213b14138fd13c35932cbe2e08e740d399347b82e30a04ef00f3389a",
+      "sha256": "0dbc6128a73d54d1aa3dd23e2184d699daa1a286fe631cab9c1eaa2393545754",
       "duration": 20.0,
       "voice": "en-US-GuyNeural",
-      "generation": 2,
+      "generation": 3,
       "storyboard_hash": "5570d6e9f8d4c2757bebe99d487d086c9464bd02e04d38ac7996ebf7fd697834",
       "script": "Why does your brain love procrastination? Starting a hard task feels uncomfortable, so your brain hunts for relief. Scrolling pays you instantly, while the deadline waits for later. Each delay feels good, so the habit grows. Break the loop. Work for just two minutes, and momentum begins.",
       "meta": {
@@ -132,13 +132,13 @@
         }
       ],
       "status": "awaiting_review",
-      "asset_tag": "preview-5ae6ca41-realistic_footage-d267c88e213b",
-      "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-realistic_footage-d267c88e213b",
+      "asset_tag": "preview-5ae6ca41-realistic_footage-0dbc6128a73d",
+      "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-realistic_footage-0dbc6128a73d",
       "bundle_tag": "job-5ae6ca41",
-      "published": "2026-12-30T10:58:20",
-      "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-a7a1121848df4068fbc6",
-      "replaced_sha256": "fa24c81da322461b5eb7d743836f91924daac5547ea89960e0fe42a57d95265e",
-      "regenerated": "2026-12-30T10:58:23"
+      "published": "2026-12-30T13:30:02",
+      "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-1d50f274537d07e45c4d",
+      "replaced_sha256": "d267c88e213b14138fd13c35932cbe2e08e740d399347b82e30a04ef00f3389a",
+      "regenerated": "2026-12-30T13:30:06"
     }
   ]
 }
