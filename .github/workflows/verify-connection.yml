@@ -20,5 +20,5 @@ jobs:
         run: python scripts/setup_youtube_secrets.py --require-token
       - name: Verify authenticated channel without uploading
         env:
-          YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+          YOUTUBE_CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID || vars.YOUTUBE_CHANNEL_ID }}
         run: python -c "from pipeline.upload import verify_channel; print('Channel verified:', verify_channel())"

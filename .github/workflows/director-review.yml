@@ -59,7 +59,7 @@ jobs:
       COMMERCIAL_USE: ${{ inputs.commercial_use }}
       RIGHTS_EVIDENCE: ${{ inputs.rights_evidence }}
       GH_TOKEN: ${{ github.token }}
-      YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+      YOUTUBE_CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID || vars.YOUTUBE_CHANNEL_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
