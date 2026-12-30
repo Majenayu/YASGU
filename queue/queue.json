@@ -326,7 +326,7 @@
         "approval_id": "52714315655-1"
       }
     },
-    "status": "uploading",
+    "status": "rejected",
     "created": "2026-12-30T08:44:13",
     "views": null,
     "checks": null,
@@ -338,16 +338,16 @@
     "privacy": null,
     "uploaded_at": null,
     "link_source": null,
-    "upload_note": "Upload in progress.",
+    "upload_note": "Upload failed. Nothing reached YouTube. You can retry.",
     "test": false,
     "source_credits": [
       {
         "source": "original_motion_graphic"
       }
     ],
-    "updated": "2026-12-30T08:44:13",
+    "updated": "2026-12-30T08:44:16",
     "upload_started": "2026-12-30T08:44:13",
-    "upload_error": null,
-    "upload_reservation": "52714315655-1"
+    "upload_error": "RuntimeError: Upload failed: RedirectMissingLocation: Redirected but the response is missing a Location: header.",
+    "upload_reservation": null
   }
 ]
