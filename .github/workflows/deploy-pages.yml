@@ -29,8 +29,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # Encrypts the current previews for private inline playback. Only this job can read the draft releases.
+  # The ciphertext goes into the Pages artifact only (never into git). Key: repository variable DIRECTOR_MEDIA_KEY.
+  media:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: pip install "cryptography>=42"
+      - name: Encrypt current previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIRECTOR_MEDIA_KEY: ${{ vars.DIRECTOR_MEDIA_KEY }}
+        run: python scripts/build_preview_media.py --out _media
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-media
+          path: _media
+          if-no-files-found: ignore
+          retention-days: 1
+
+  deploy:
+    needs: media
+    # Deploy even when the media step failed: the cards then say the player is not available.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == github.event.repository.default_branch)) }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -43,6 +73,12 @@ jobs:
 
       - name: Refuse to deploy if a secret is in the repo
         run: python scripts/check_secrets.py
+      - name: Add encrypted preview media (not in git)
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: preview-media
+          path: docs/media
       - name: Configure Pages
         uses: actions/configure-pages@v5
 

@@ -24,8 +24,10 @@
       if (!OWNERS.includes(login)) throw new Error(`${login} is not an approved owner account.`);
       const w = await api(`/repos/${repo}/actions/workflows/director-review.yml`, token);
       if (!w.ok) throw new Error("The token cannot reach this repository's workflows. Choose the YASGU repository and Actions: Read and write.");
+      const v = await api(`/repos/${repo}/actions/variables?per_page=1`, token);
       localStorage.setItem(DEVICE_KEY, JSON.stringify({ token, login, saved: new Date().toISOString() }));
       $("tok").value = "";
+      if (!v.ok) { say("Authorized as " + login + " for decisions. Previews will not play here until the access also has Variables: read."); setTimeout(() => { location.href = "./"; }, 2500); return; }
       say("Authorized as " + login + ". Going back…");
       setTimeout(() => { location.href = "./"; }, 600);
     } catch (e) {

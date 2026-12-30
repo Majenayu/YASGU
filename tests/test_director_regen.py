@@ -194,23 +194,4 @@ def test_review_workflow_reads_the_standing_attestation_from_a_variable():
     env = wf["jobs"]["decide"]["env"]
     assert env["STANDING_RIGHTS_EVIDENCE"] == "${{ vars.DIRECTOR_RIGHTS_EVIDENCE }}"
 
-
-# ---------------- browser UI (mocked GitHub) ----------------
-
-def _chrome():
-    for c in (os.environ.get("CHROME_BIN"), shutil.which("google-chrome"), shutil.which("chromium"), shutil.which("chrome"),
-              r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"):
-        if c and pathlib.Path(c).exists():
-            return c
-    return shutil.which("google-chrome") or shutil.which("chromium")
-
-
-def test_director_screen_in_a_real_browser(tmp_path):
-    chrome, node = _chrome(), shutil.which("node")
-    if not (chrome and node):
-        pytest.skip("Chrome and node are needed for the browser check")
-    out = pathlib.Path(os.environ.get("YASGU_UI_SHOTS") or tmp_path / "shots")
-    r = subprocess.run([node, str(ROOT / "tests/ui/director_ui_check.mjs"), chrome, str(ROOT / "docs"), str(out)],
-                       capture_output=True, text=True, timeout=600)
-    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-1000:]
-    assert "checks passed" in r.stdout and (out / "mobile-pending.png").exists() and (out / "desktop-pending.png").exists()
+# The real-browser check of the director screen lives in tests/test_director_player.py.

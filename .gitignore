@@ -42,3 +42,6 @@ queue/test_queue.json
 
 # ---- Node dependencies (project-local) ----
 node_modules/
+
+# Encrypted preview media is built at deploy time only
+docs/media/

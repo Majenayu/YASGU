@@ -15,15 +15,27 @@ The decision UI shows no hashes, tokens or workflow forms. The page keeps the ha
 request, so a decision applies only to the video that was on screen. Progress (sent, checks and upload, finished) and results (YouTube
 link or the refusal reason) appear on the card.
 
-## Watching privately
-Previews are **draft GitHub releases** (visible only to people with write access). "Watch privately" opens that page; you are already signed in to GitHub there.
-Pages cannot stream the video itself without exposing it, and a backend-free page cannot read private release assets without a token that
-can also write code, so this is the closest private option without a server.
+## Watching privately, inline on Pages
+Each card has its own player (mobile `playsinline`, native play/pause, seek, sound and fullscreen). There is no server, and Pages is
+public, so the video never sits on Pages in the clear:
+- The Pages deploy has a separate `media` job (the only job that can read the draft releases). It downloads each current
+  preview, checks its SHA-256, encrypts it with AES-256-GCM (`pipeline/preview_media.py`, additional data = the video hash) and passes
+  `media/<sha256>.bin` to the deploy job. The ciphertext exists only in the deployed site, never in git, so rejected or replaced versions
+  disappear at the next deploy. Uploaded versions are not shipped (they are on YouTube).
+- The key is the repository variable `DIRECTOR_MEDIA_KEY`. GitHub shows repository variables only to collaborators. The authorized
+  device reads it through the GitHub API, keeps it in memory, decrypts in the browser, and plays the video only if the decrypted bytes
+  hash to the exact version on that card. A file for another version fails to unlock and is not played.
+- After Regenerate, the regenerate run triggers a new deploy, and the card switches to the new version's player.
+- Changing `DIRECTOR_MEDIA_KEY` and redeploying makes every earlier ciphertext useless.
+
+Limits: anyone with the key and the deployed file can decrypt that version. The key is only visible to repository collaborators and to
+devices authorized with Variables: read. A newly regenerated version plays once its deploy finishes (about a minute); until then the card
+says it is being prepared. The whole video is downloaded and decrypted in memory (about 4 MB and 17 MB today).
 
 ## Sign-in (Pages + Actions only)
 GitHub OAuth needs a server-side secret and GitHub's token endpoints do not allow browser calls, so the page cannot do a real login.
 Instead there is a **one-time, separate** page, `authorize.html` (own script, strict CSP, never shows previews):
-1. Tap **Create access on GitHub** (pre-filled fine-grained token page). Choose repository `YASGU` only, Actions: Read and write, 90 days.
+1. Sign in to GitHub as **Majenayu** (fine-grained tokens of a collaborator account cannot reach another user's repository). Tap **Create access on GitHub** (pre-filled page). Choose repository `YASGU` only, Actions: Read and write, Variables: Read-only, 90 days.
 2. Paste the token once and tap **Authorize**. The page checks with GitHub that it belongs to an approved owner account and can reach the workflow, then saves it in this browser's `localStorage`.
 3. Back on the previews, taps just work. **Remove this device** deletes it.
 
@@ -51,9 +63,12 @@ creates draft releases for each video and for the job bundle (storyboard, narrat
 ## Setup checklist
 - Secrets `YOUTUBE_TOKEN`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_CHANNEL_ID` (exist).
 - Repository variable `DIRECTOR_RIGHTS_EVIDENCE` (owner's rights attestation).
+- Repository variable `DIRECTOR_MEDIA_KEY` (random 32-byte key, base64url) for the private player.
 - Authorize each device once on `authorize.html`.
 - The regenerate workflow installs ffmpeg, node and the stickman renderer on the runner; realistic footage needs network access to Wikimedia.
 
 ## Not covered by tests
 Real dispatches, draft-release download inside Actions, the real renders and the YouTube upload run only on GitHub; the code paths are covered with simulated uploads, fake directors,
 a mocked GitHub API in a real browser, and workflow-shape tests.
+
+Why a run was refused is written to the card's `notice` in `docs/data/previews.json` by the workflow, because the Checks API (annotations) is not available to fine-grained tokens.
