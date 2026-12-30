@@ -317,5 +317,61 @@
     "replaces_id": null,
     "replaced_by": null,
     "has_local_preview": true
+  },
+  {
+    "id": "876fb930",
+    "topic": "Why Your Brain Loves Procrastination",
+    "niche": "facts",
+    "script": "Why does your brain love procrastination? Starting a hard task feels uncomfortable, so your brain hunts for relief. Scrolling pays you instantly, while the deadline waits for later. Each delay feels good, so the habit grows. Break the loop. Work for just two minutes, and momentum begins.",
+    "status": "uploaded_private",
+    "created": "2026-12-30T10:08:03",
+    "updated": "2026-12-30T10:08:08",
+    "views": 0,
+    "checks": null,
+    "duration": 20.0,
+    "language": "en",
+    "voice": "en-US-GuyNeural",
+    "youtube_video_id": "9wb5h3QnbN0",
+    "youtube_url": "https://www.youtube.com/watch?v=9wb5h3QnbN0",
+    "video_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-stickman-da2168026af5",
+    "thumbnail_url": null,
+    "metadata": {
+      "channel": "awesomecontents",
+      "title": "Why Your Brain Loves Procrastination #Shorts",
+      "description": "Why does your brain love procrastination? Starting a hard task feels uncomfortable, so your brain hunts for relief. Scrolling pays you instantly, while the deadline waits for later. Each delay feels good, so the habit grows. Break the loop. Work for just two minutes, and momentum begins.\n\n#facts #Shorts #awesomecontents\n\nVisuals include original animated illustrations by YASGU Studio (not live-action footage).",
+      "hashtags": [
+        "#facts",
+        "#Shorts",
+        "#awesomecontents"
+      ],
+      "tags": [
+        "facts",
+        "shorts",
+        "awesomecontents",
+        "why your brain loves procrasti",
+        "daily shorts",
+        "en"
+      ],
+      "thumbnail_text": "WHY YOUR BRAIN LOVES PROCRASTINATION",
+      "watermark": "awesomecontents",
+      "privacy": "public",
+      "made_for_kids": false,
+      "category_id": "22",
+      "series_key": "director_preview"
+    },
+    "upload_note": "Upload in progress.",
+    "upload_error": null,
+    "link_source": "upload",
+    "link_note": null,
+    "privacy": "public",
+    "uploaded_at": "2026-12-30T10:08:08",
+    "source_credits": [
+      {
+        "source": "original_motion_graphic"
+      }
+    ],
+    "replaces_id": null,
+    "replaced_by": null,
+    "has_local_preview": true
   }
 ]

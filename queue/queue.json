@@ -397,7 +397,7 @@
     },
     "status": "uploaded_private",
     "created": "2026-12-30T10:08:03",
-    "views": null,
+    "views": 0,
     "checks": null,
     "duration": 20.0,
     "language": "en",
