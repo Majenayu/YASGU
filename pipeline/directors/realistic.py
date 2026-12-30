@@ -34,8 +34,37 @@ MIN_CLIP_SECONDS = 3.0
 class MissingFootageError(RuntimeError):
     def __init__(self, missing):
         self.missing = missing
-        detail = "; ".join(f"{m['scene']}: queries {m['queries']}" for m in missing)
-        super().__init__(f"No rights-cleared footage found for scene(s): {detail}")
+        busy = [m for m in missing if m.get("reason") == "search_unavailable"]
+        none = [m for m in missing if m.get("reason") != "search_unavailable"]
+        parts = []
+        if none:
+            parts.append("No rights-cleared footage found for scene(s): " + "; ".join(f"{m['scene']}: queries {m['queries']}" for m in none))
+        if busy:
+            parts.append("Wikimedia Commons search was unavailable (too busy) for scene(s): "
+                         + "; ".join(f"{m['scene']}: queries {m['queries']}" for m in busy) + ". Try again later")
+        super().__init__(". ".join(parts))
+
+
+class SearchUnavailable(RuntimeError):
+    """Commons answered with an API error (for example cirrussearch-too-busy-error) after every retry."""
+
+
+# Commons API errors that mean "try again later", returned with HTTP 200 and an "error" object.
+RETRY_CODES = ("cirrussearch-too-busy-error", "ratelimited", "maxlag", "readonly", "internal_api_error", "cirrussearch-backend-error")
+SEARCH_ATTEMPTS = 6
+MIN_INTERVAL = 1.0  # seconds between Commons API calls, to stay polite and avoid the too-busy throttle
+_last_call = [0.0]
+
+
+def _sleep(seconds):
+    time.sleep(seconds)
+
+
+def _pace():
+    wait = _last_call[0] + MIN_INTERVAL - time.monotonic()
+    if wait > 0:
+        _sleep(wait)
+    _last_call[0] = time.monotonic()
 
 
 def license_ok(name, creator, license_url, page_url):
@@ -49,16 +78,56 @@ def license_ok(name, creator, license_url, page_url):
     return False
 
 
-def search_commons(query, limit=40, retries=4):
-    for attempt in range(retries + 1):
-        r = _api_get(query, limit)
+def _api_error(r):
+    """The Commons API error code in a 200 reply, or None."""
+    try:
+        err = r.json().get("error")
+    except ValueError:
+        return "non-json"
+    return (err or {}).get("code") if err else None
+
+
+def _call(fetch, what, attempts=SEARCH_ATTEMPTS):
+    """Run one Commons API request with retries. Errors that mean "busy" are retried with backoff and never read as
+    "no results". Raises SearchUnavailable when Commons stays busy."""
+    last = None
+    for attempt in range(attempts):
+        _pace()
+        r = fetch()
+        retry_after = r.headers.get("retry-after") if hasattr(r, "headers") else None
         if r.status_code == 200 and "json" in r.headers.get("content-type", ""):
-            break
-        if attempt == retries:
+            code = _api_error(r)
+            if not code:
+                return r
+            if not any(code.startswith(c) for c in RETRY_CODES):
+                raise RuntimeError(f"Commons API error {code} for {what}")
+            last = code
+        elif r.status_code in (429, 500, 502, 503, 504):
+            last = f"HTTP {r.status_code}"
+        else:
             r.raise_for_status()
             raise RuntimeError("Commons returned a non-JSON reply")
-        time.sleep(3 * (attempt + 1))
-    return _parse(r)
+        if attempt + 1 < attempts:
+            try:
+                delay = float(retry_after) if retry_after else 0.0
+            except ValueError:
+                delay = 0.0
+            _sleep(min(60.0, max(delay, 2.0 * (2 ** attempt))))
+    raise SearchUnavailable(f"Commons search unavailable for {what} ({last})")
+
+
+def search_commons(query, limit=40, attempts=SEARCH_ATTEMPTS):
+    return _parse(_call(lambda: _api_get(query, limit), repr(query), attempts))
+
+
+def lookup_title(title, attempts=SEARCH_ATTEMPTS):
+    """Fresh licence data for one known Commons file (not a search, so it does not depend on the search cluster)."""
+    r = _call(lambda: requests.get(API, headers=UA, timeout=30, params={
+        "action": "query", "format": "json", "formatversion": 2, "titles": f"File:{title}", "prop": "imageinfo",
+        "iiprop": "url|size|mime|extmetadata", "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist|Restrictions"}),
+        repr(title), attempts)
+    found = _parse(r)
+    return found[0] if found and found[0].get("url") else None
 
 
 def _api_get(query, limit):
@@ -139,18 +208,45 @@ def download(url, dest):
     return dest
 
 
-def select_footage(sb, cache_dir, search=search_commons, fetch=download):
-    """Pick one clip per scene. Returns a list of selections or raises MissingFootageError."""
+def _previous_pick(scene, previous, lookup, fetch, cache_dir, used_ids, used_urls, used_hashes):
+    """Reuse the clip this scene had in the last render, only if Commons still shows it as usable (fresh licence check)
+    and the downloaded file still has the recorded SHA-256. Provenance is kept from the fresh lookup."""
+    rec = (previous or {}).get(scene["id"])
+    if not rec or not rec.get("title") or not rec.get("sha256"):
+        return None
+    try:
+        c = lookup(rec["title"])
+    except Exception as e:  # noqa: BLE001
+        runlog.log("footage_previous_lookup_failed", scene=scene["id"], error=f"{type(e).__name__}: {str(e)[:120]}")
+        return None
+    if not c or not usable(c) or c["url"] != rec.get("file_url") or c["page_id"] in used_ids or c["url"] in used_urls:
+        return None
+    path = fetch(c["url"], cache_dir / f"{c['page_id']}{pathlib.Path(urllib.parse.urlparse(c['url']).path).suffix or '.webm'}")
+    digest = sb_mod.sha256_file(path)
+    if digest != rec["sha256"] or digest in used_hashes:
+        return None
+    used_ids.add(c["page_id"]); used_urls.add(c["url"]); used_hashes.add(digest)
+    c = {**c, "query": rec.get("query") or "previous render", "reused_from_previous": True}
+    runlog.log("footage_previous_reused", scene=scene["id"], title=c["title"])
+    return (c, int(rec.get("keyword_hits") or 1), path, digest)
+
+
+def select_footage(sb, cache_dir, search=search_commons, fetch=download, previous=None, lookup=lookup_title):
+    """Pick one clip per scene. Returns a list of selections or raises MissingFootageError.
+
+    previous: {scene_id: source record} from the last render of this job. Used only when the search gives no licensed
+    match for a scene (for example when Commons search is too busy), and only after a fresh licence check."""
     cache_dir = pathlib.Path(cache_dir)
     used_ids, used_urls, used_hashes = set(), set(), set()
     chosen, missing = [], []
     for scene in sb["scenes"]:
         plan = scene["footage"]
-        candidates, seen = [], set()
+        candidates, seen, unavailable = [], set(), 0
         for q in plan["queries"]:
             try:
                 found = search(q)
             except Exception as e:  # one failed query must not hide the others
+                unavailable += 1
                 runlog.log("footage_search_failed", scene=scene["id"], query=q, error=f"{type(e).__name__}: {str(e)[:120]}")
                 continue
             for c in found:
@@ -171,7 +267,10 @@ def select_footage(sb, cache_dir, search=search_commons, fetch=download):
             picked = (c, hits, path, digest)
             break
         if picked is None:
-            missing.append({"scene": scene["id"], "queries": plan["queries"]})
+            picked = _previous_pick(scene, previous, lookup, fetch, cache_dir, used_ids, used_urls, used_hashes)
+        if picked is None:
+            reason = "search_unavailable" if unavailable == len(plan["queries"]) else "no_match"
+            missing.append({"scene": scene["id"], "queries": plan["queries"], "reason": reason})
         else:
             chosen.append((scene, *picked))
     if missing:
@@ -192,12 +291,19 @@ def _cut(src, start, length, out):
                  "-c:v", "libx264", "-preset", "medium", "-crf", "17", str(out)], timeout=900)
 
 
-def render_video(sb, job_dir, out_path, cache_dir=None, search=search_commons, fetch=download):
+def render_video(sb, job_dir, out_path, cache_dir=None, search=search_commons, fetch=download, lookup=lookup_title):
     job_dir = pathlib.Path(job_dir)
     work = job_dir / "realistic_footage"
     work.mkdir(parents=True, exist_ok=True)
     cache = pathlib.Path(cache_dir) if cache_dir else config.ROOT / "output" / "footage_cache"
-    chosen = select_footage(sb, cache, search=search, fetch=fetch)
+    previous = None
+    prev_file = job_dir / "footage_sources.json"
+    if prev_file.exists():
+        try:
+            previous = {r["scene"]: r for r in json.loads(prev_file.read_text(encoding="utf-8")) if r.get("scene")}
+        except (ValueError, TypeError, KeyError):
+            previous = None
+    chosen = select_footage(sb, cache, search=search, fetch=fetch, previous=previous, lookup=lookup)
     records, parts = [], []
     for scene, c, hits, path, digest in chosen:
         length = scene["end"] - scene["start"]
@@ -214,7 +320,8 @@ def render_video(sb, job_dir, out_path, cache_dir=None, search=search_commons, f
                         "file_url": c["url"], "creator": c["creator"], "license": c["license"], "license_url": c["license_url"],
                         "sha256": digest, "width": c["width"], "height": c["height"], "clip_seconds": round(dur, 2),
                         "used_start": round(start, 2), "used_seconds": round(length, 2), "looped": dur < length + 0.1,
-                        "query": c["query"], "keyword_hits": hits, "crop": "center cover to 1080x1920"})
+                        "query": c["query"], "keyword_hits": hits, "crop": "center cover to 1080x1920",
+                        "reused_from_previous": bool(c.get("reused_from_previous"))})
     listing = work / "concat.txt"
     listing.write_text("".join(f"file '{p.name}'\n" for p in parts), encoding="utf-8")
     silent = work / "silent.mp4"

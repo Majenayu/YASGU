@@ -13,8 +13,11 @@ const [CHROME, DOCS, OUT, FIXTURE] = process.argv.slice(2);
 const FX = JSON.parse(fs.readFileSync(FIXTURE, "utf-8"));
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Never hang CI: if Chrome stops answering, fail fast with the last check reached.
+let LAST = "start";
+const WATCHDOG = setTimeout(() => { console.log("FAIL watchdog: browser check exceeded 6 minutes after: " + LAST); process.exit(3); }, 360000);
 const results = [];
-const check = (name, ok, extra = "") => { results.push({ name, ok: !!ok, extra: String(extra) }); console.log((ok ? "PASS " : "FAIL ") + name + (ok ? "" : "  " + extra)); };
+const check = (name, ok, extra = "") => { LAST = name; results.push({ name, ok: !!ok, extra: String(extra) }); console.log((ok ? "PASS " : "FAIL ") + name + (ok ? "" : "  " + extra)); };
 
 // ---------- static server ----------
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
@@ -90,10 +93,11 @@ function api(method, url, body) {
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), "ui-prof-"));
 const ch = spawn(CHROME, ["--headless=new", "--remote-debugging-port=9337", "--user-data-dir=" + prof, "--no-first-run", "--disable-gpu", "--no-sandbox", "about:blank"], { stdio: "ignore" });
 let list; for (let i = 0; i < 60; i++) { try { list = await (await fetch("http://127.0.0.1:9337/json")).json(); if (list.length) break; } catch (e) {} await sleep(250); }
+if (!list || !list.find((x) => x.type === "page")) { console.log("FAIL chrome did not start"); process.exit(4); }
 const ws = new WebSocket(list.find((t) => t.type === "page").webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const pend = new Map(); const pageErrors = [];
-const send = (method, params = {}) => new Promise((r) => { const i = ++seq; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const send = (method, params = {}) => new Promise((r, j) => { const i = ++seq; const to = setTimeout(() => { pend.delete(i); j(new Error("CDP timeout: " + method)); }, 30000); pend.set(i, (v) => { clearTimeout(to); r(v); }); ws.send(JSON.stringify({ id: i, method, params })); });
 ws.addEventListener("message", async (m) => {
   const d = JSON.parse(m.data);
   if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); return; }
@@ -282,4 +286,5 @@ fs.writeFileSync(path.join(OUT, "ui-results.json"), JSON.stringify(results, null
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 ch.kill(); server.close();
+clearTimeout(WATCHDOG);
 process.exit(failed.length ? 1 : 0);
