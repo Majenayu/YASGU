@@ -263,17 +263,73 @@
       "replaces_id": null,
       "replaced_by": null,
       "has_local_preview": true
+    },
+    {
+      "id": "fd2458f2",
+      "topic": "Why Your Brain Loves Procrastination",
+      "niche": "facts",
+      "script": "Why does your brain love procrastination? Starting a hard task feels uncomfortable, so your brain hunts for relief. Scrolling pays you instantly, while the deadline waits for later. Each delay feels good, so the habit grows. Break the loop. Work for just two minutes, and momentum begins.",
+      "status": "rejected",
+      "created": "2026-12-30T08:44:13",
+      "updated": "2026-12-30T08:44:16",
+      "views": null,
+      "checks": null,
+      "duration": 20.0,
+      "language": "en",
+      "voice": "en-US-GuyNeural",
+      "youtube_video_id": null,
+      "youtube_url": null,
+      "video_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-stickman-da2168026af5",
+      "thumbnail_url": null,
+      "metadata": {
+        "channel": "awesomecontents",
+        "title": "Why Your Brain Loves Procrastination #Shorts",
+        "description": "Why does your brain love procrastination? Starting a hard task feels uncomfortable, so your brain hunts for relief. Scrolling pays you instantly, while the deadline waits for later. Each delay feels good, so the habit grows. Break the loop. Work for just two minutes, and momentum begins.\n\n#facts #Shorts #awesomecontents\n\nVisuals include original animated illustrations by YASGU Studio (not live-action footage).",
+        "hashtags": [
+          "#facts",
+          "#Shorts",
+          "#awesomecontents"
+        ],
+        "tags": [
+          "facts",
+          "shorts",
+          "awesomecontents",
+          "why your brain loves procrasti",
+          "daily shorts",
+          "en"
+        ],
+        "thumbnail_text": "WHY YOUR BRAIN LOVES PROCRASTINATION",
+        "watermark": "awesomecontents",
+        "privacy": "public",
+        "made_for_kids": false,
+        "category_id": "22",
+        "series_key": "director_preview"
+      },
+      "upload_note": "Upload failed. Nothing reached YouTube. You can retry.",
+      "upload_error": "RuntimeError: Upload failed: RedirectMissingLocation: Redirected but the response is missing a Location: header.",
+      "link_source": null,
+      "link_note": null,
+      "privacy": null,
+      "uploaded_at": null,
+      "source_credits": [
+        {
+          "source": "original_motion_graphic"
+        }
+      ],
+      "replaces_id": null,
+      "replaced_by": null,
+      "has_local_preview": true
     }
   ],
   "budget": {
-    "date": "2026-12-29",
-    "used_seconds": 283,
+    "date": "2026-12-30",
+    "used_seconds": 161,
     "limit_seconds": 18000,
-    "left_seconds": 17717,
-    "used_minutes": 4.7,
-    "left_minutes": 295.3,
+    "left_seconds": 17839,
+    "used_minutes": 2.7,
+    "left_minutes": 297.3,
     "kill_switch": false,
-    "videos_today": 2,
+    "videos_today": 0,
     "daily_video_target": 1,
     "can_run": true
   },
@@ -325,12 +381,12 @@
     }
   },
   "channel": "awesomecontents",
-  "updated": "2026-12-29T18:18:32+00:00",
+  "updated": "2026-12-30T09:44:04+00:00",
   "repo": "Majenayu/YASGU",
   "last_render": {
-    "status": "preview_ready",
-    "message": "New preview ready for review.",
-    "updated": "2026-12-29T18:18:27+00:00",
-    "run_id": "52583717612"
+    "status": "failed",
+    "message": "The render failed. View the GitHub Actions run for details.",
+    "updated": "2026-12-30T09:44:04+00:00",
+    "run_id": "52723240569"
   }
 }
