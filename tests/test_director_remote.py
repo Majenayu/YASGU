@@ -302,7 +302,7 @@ def test_pages_ui_is_director_only_and_calls_only_github():
     assert js.count("Authorization") == 1  # the token travels only on GitHub API calls
     assert 'ref: "main"' in js and "director-review.yml" in js and "director-regenerate.yml" in js
     assert "commercial_use" not in js and "rights_evidence" not in js  # rights come from the owner's standing attestation
-    assert "<video" not in js and "confirm(" not in js  # media never on Pages; Approve is one tap
+    assert "confirm(" not in js  # Approve is one tap; video is decrypted in the browser (test_director_player.py)
     home = (ROOT / "docs/index.html").read_text(encoding="utf-8")
     assert "director.js" in home and "app.js" not in home and "Content-Security-Policy" in home
     assert "script-src 'self'" in home and "connect-src 'self' https://api.github.com" in home

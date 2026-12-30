@@ -8,23 +8,23 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b1020">
 <title>Authorize this device · awesomecontents</title>
-<link rel="stylesheet" href="director.css?v=1">
+<link rel="stylesheet" href="director.css?v=2">
 </head>
 <body>
 <header class="top"><div><h1>Authorize this device</h1><p class="sub">One time only. Nothing here shows videos or decisions.</p></div></header>
 <main class="panel" id="panel">
   <ol>
-    <li>Tap <strong>Create access</strong>. GitHub opens a pre-filled page (sign in if asked).</li>
-    <li>Under <em>Repository access</em> choose <strong>Only select repositories</strong> and pick <code>YASGU</code>. Under <em>Permissions</em> make sure <strong>Actions</strong> is <em>Read and write</em>. Nothing else is needed. Tap <strong>Generate token</strong> and copy it.</li>
+    <li>Sign in to GitHub as the repository owner <strong>Majenayu</strong> (GitHub does not let fine-grained access from another account reach this repository). Then tap <strong>Create access</strong>; GitHub opens a pre-filled page.</li>
+    <li>Under <em>Repository access</em> choose <strong>Only select repositories</strong> and pick <code>YASGU</code>. Under <em>Permissions</em> make sure <strong>Actions</strong> is <em>Read and write</em> and <strong>Variables</strong> is <em>Read-only</em> (unlocks the private player). Nothing else is needed. Tap <strong>Generate token</strong> and copy it.</li>
     <li>Paste it below and tap <strong>Authorize</strong>.</li>
   </ol>
-  <a class="btn watch" id="create" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=YASGU+directors&amp;description=Send+director+decisions+from+the+Pages+screen&amp;target_name=Majenayu&amp;expires_in=90&amp;actions=write">Create access on GitHub</a>
+  <a class="btn watch" id="create" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=YASGU+directors&amp;description=Send+director+decisions+from+the+Pages+screen&amp;target_name=Majenayu&amp;expires_in=90&amp;actions=write&amp;variables=read">Create access on GitHub</a>
   <label for="tok">Access token</label>
   <input id="tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste here">
   <button class="btn approve" id="go" type="button">Authorize</button>
   <p id="msg" role="status" aria-live="polite" class="hint"></p>
-  <p class="hint">The token stays in this browser only and is sent only to api.github.com. It can start the approval workflows for this one repository and nothing else; the workflows still check that you are an approved owner, the video hash, rights, budget and kill switch. It expires in 90 days. <a href="#forget" id="forget">Remove this device</a> · <a href="./">Back to previews</a></p>
+  <p class="hint">The token stays in this browser only and is sent only to api.github.com. It can start the approval workflows and read the private player key for this one repository and nothing else; the workflows still check that you are an approved owner, the video hash, rights, budget and kill switch. It expires in 90 days. <a href="#forget" id="forget">Remove this device</a> · <a href="./">Back to previews</a></p>
 </main>
-<script src="authorize.js?v=1"></script>
+<script src="authorize.js?v=2"></script>
 </body>
 </html>

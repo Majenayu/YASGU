@@ -48,6 +48,9 @@ def main():
         e = regenerate(env.get("JOB_ID"), env.get("DIRECTOR"), env.get("VIDEO_SHA256"), env.get("GENERATION"),
                        env.get("GITHUB_REPOSITORY", "Majenayu/YASGU"))
     except Exception as exc:  # noqa: BLE001
+        safe = isinstance(exc, remote.RemoteError) or type(exc).__name__ in ("KillSwitchOn", "BudgetExceeded")
+        remote.record_notice(env.get("JOB_ID"), env.get("DIRECTOR"), env.get("GITHUB_RUN_ID"), "regenerate",
+                             (str(exc) if safe else "The fresh render failed.") + " The current version is unchanged.")
         print(f"::error::{exc}")
         print(f"REFUSED/FAILED: {type(exc).__name__}: {exc}")
         return 1

@@ -55,10 +55,14 @@ def main(argv=None):
             print(f"UPLOADED {e['director']} {e['job_id']}: {e.get('youtube_url')}")
             return 0
     except upload.UploadUncertain as exc:
+        remote.record_notice(job, director, env.get("GITHUB_RUN_ID"), mode, "The upload reply was lost. Check YouTube before doing anything else.")
         print(f"::error::Upload outcome unknown ({exc}). Do not upload again; link the existing YouTube video id.")
         print("NEEDS LINK CHECK: do NOT upload again; link the existing YouTube video id.")
         return 2
     except Exception as exc:  # noqa: BLE001
+        safe = isinstance(exc, (remote.RemoteError, PermissionError)) or type(exc).__name__ in ("KillSwitchOn", "BudgetExceeded")
+        remote.record_notice(job, director, env.get("GITHUB_RUN_ID"), mode,
+                             (str(exc) if safe else "The workflow failed before anything was uploaded.") + " Nothing was uploaded.")
         print(f"::error::{exc}" if isinstance(exc, (remote.RemoteError, PermissionError)) else f"::error::{type(exc).__name__}: {exc}")
         print(f"REFUSED/FAILED: {type(exc).__name__}: {exc}")
         return 1

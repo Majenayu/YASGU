@@ -1,5 +1,7 @@
 // Browser check of the Pages director screen against a MOCKED GitHub API (no network, no real decisions).
-// usage: node director_ui_check.mjs <chrome> <docsDir> <outDir>
+// usage: node director_ui_check.mjs <chrome> <docsDir> <outDir> <fixture.json>
+// fixture.json: {"key": base64url, "clips": {"stickman": [sha_v1, sha_v2], "realistic_footage": [sha_v1, sha_v2]}}
+// docsDir must contain media/<sha>.bin encrypted with that key (built by tests/test_director_player.py).
 // It serves docs/, intercepts every https://api.github.com request in Chrome and simulates what the workflows do.
 import { spawn } from "node:child_process";
 import http from "node:http";
@@ -7,7 +9,8 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
-const [CHROME, DOCS, OUT] = process.argv.slice(2);
+const [CHROME, DOCS, OUT, FIXTURE] = process.argv.slice(2);
+const FX = JSON.parse(fs.readFileSync(FIXTURE, "utf-8"));
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -17,6 +20,9 @@ const check = (name, ok, extra = "") => { results.push({ name, ok: !!ok, extra: 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p.endsWith("/")) p += "index.html";
+  const swap = G && G.policy.swapMedia && /\/media\/([0-9a-f]{64})\.bin$/.exec(p);
+  if (swap && swap[1] === FX.clips.stickman[0]) p = "/media/" + FX.clips.stickman[1] + ".bin"; // another version's file
+  if (/\/media\//.test(p) && G) G.mediaHits = (G.mediaHits || 0) + 1;
   const f = path.join(DOCS, p);
   if (!f.startsWith(DOCS) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end("nf"); }
   res.writeHead(200, { "content-type": MIME[path.extname(f)] || "application/octet-stream", "cache-control": "no-store" }); res.end(fs.readFileSync(f));
@@ -26,12 +32,12 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 
 // ---------- mocked GitHub ----------
 const A = "a".repeat(63), B = "b".repeat(63);
-const mk = (dir, c, n) => ({ job_id: "5ae6ca41", director: dir, topic: "Why Your Brain Loves Procrastination", sha256: c.repeat(63) + n, duration: 20, voice: "en-US-GuyNeural", generation: 1, status: "awaiting_review",
+const mk = (dir) => ({ job_id: "5ae6ca41", director: dir, topic: "Why Your Brain Loves Procrastination", sha256: FX.clips[dir][0], duration: 20, voice: "en-US-GuyNeural", generation: 1, status: "awaiting_review",
   meta: { channel: "awesomecontents", title: "Why Your Brain Loves Procrastination #Shorts", description: "Why does your brain love procrastination?\n\n#facts #Shorts", tags: ["facts", "shorts"], privacy: "public" },
   watch_url: "https://github.com/Majenayu/YASGU/releases/tag/untagged-" + dir, published: "2026-12-30T10:00:00" });
 let G;
 function reset(policy = {}) {
-  G = { entries: [mk("stickman", "a", "1"), mk("realistic_footage", "b", "1")], runs: [], dispatches: [], annotations: {}, nextId: 1000, policy, now: 0, userLogin: "Majenayush", wf: true };
+  G = { entries: [mk("stickman"), mk("realistic_footage")], runs: [], dispatches: [], annotations: {}, nextId: 1000, policy, now: 0, userLogin: "Majenayush", wf: true };
 }
 const sha = (e) => e.sha256;
 function simulate(workflow, inputs) {
@@ -44,13 +50,13 @@ function simulate(workflow, inputs) {
   setTimeout(() => { run.status = "in_progress"; }, 600);
   setTimeout(() => {
     run.status = "completed"; run.conclusion = "success";
-    const fail = (m) => { run.conclusion = "failure"; G.annotations[id] = m; };
+    const fail = (m) => { run.conclusion = "failure"; if (e) e.notice = { run_id: String(id), action: kind, message: m }; };
     if (G.policy.fail) return fail(G.policy.fail);
     if (!e || e.sha256 !== inputs.video_sha256) return fail("No preview with that hash is published for this director (stale approval).");
     if (kind === "regenerate") {
       if (String(e.generation) !== inputs.generation) return fail("This preview was already regenerated (stale request).");
       if (["uploaded", "uploading", "uncertain"].includes(e.status)) return fail("Preview is " + e.status + "; it cannot be regenerated.");
-      const n = e.generation + 1; Object.assign(e, { generation: n, status: "awaiting_review", sha256: e.sha256[0].repeat(63) + (n + 1), regenerated: "2026-12-30T11:00:0" + n });
+      const n = e.generation + 1; Object.assign(e, { generation: n, status: "awaiting_review", sha256: FX.clips[e.director][n - 1] || ("e".repeat(63) + n), regenerated: "2026-12-30T11:00:0" + n });
     } else if (kind === "reject") {
       if (["uploaded", "uploading", "uncertain"].includes(e.status)) return fail("Preview is " + e.status + "; it can no longer be rejected.");
       e.status = "rejected";
@@ -65,8 +71,9 @@ function api(method, url, body) {
   const j = (o, s = 200) => ({ status: s, body: JSON.stringify(o) });
   if (method === "GET" && p.endsWith("/contents/docs/data/previews.json")) return j({ schema: 1, entries: G.entries });
   if (method === "GET" && p.endsWith("/actions/runs")) return j({ workflow_runs: G.runs });
-  const jobs = /\/actions\/runs\/(\d+)\/jobs$/.exec(p); if (jobs) return j({ jobs: [{ id: Number(jobs[1]) + 5000, name: "decide" }] });
-  const ann = /\/check-runs\/(\d+)\/annotations$/.exec(p); if (ann) { const m = G.annotations[Number(ann[1]) - 5000]; return j(m ? [{ annotation_level: "failure", message: m }] : []); }
+  if (method === "GET" && p.endsWith("/actions/variables/DIRECTOR_MEDIA_KEY")) { G.keyReads = (G.keyReads || 0) + 1; return G.policy.noKey ? j({ message: "Not Found" }, 404) : j({ name: "DIRECTOR_MEDIA_KEY", value: FX.key }); }
+  if (method === "GET" && p.endsWith("/actions/variables")) return G.policy.noVars ? j({ message: "Forbidden" }, 403) : j({ total_count: 1, variables: [] });
+  if (/check-runs|annotations/.test(p)) { G.checksCalls = (G.checksCalls || 0) + 1; return j({ message: "fine-grained tokens cannot use the Checks API" }, 403); }
   const d = /\/actions\/workflows\/([^/]+)\/dispatches$/.exec(p);
   if (method === "POST" && d) {
     const b = JSON.parse(body || "{}"); G.dispatches.push({ workflow: d[1], ref: b.ref, inputs: b.inputs });
@@ -126,14 +133,55 @@ for (const w of ["Today", "Queue", "History", "Review", "Settings", "Stats"]) ch
 for (const w of ["sha", "SHA", "token", "Token", "workflow", "Workflow", "a".repeat(20), "5ae6ca41"]) check("decision UI hides '" + w.slice(0, 8) + "'", !t0.includes(w));
 check("approve consequence is inline", /Uploads this exact video to YouTube as PUBLIC on awesomecontents right away\. No further confirmation/.test(t0));
 check("reject and regenerate consequences inline", /Never uploads this one/.test(t0) && /Renders only this version again/.test(t0));
-check("watch link is a private GitHub link", await ev(`Array.from(document.querySelectorAll('a.watch')).every(a=>a.href.startsWith('https://github.com/')&&a.rel.includes('noopener'))`));
+check("no link leaves Pages to watch", await ev(`document.querySelectorAll('.card a[target=_blank], a.watch').length===0`));
 const sizes = await ev(`Array.from(document.querySelectorAll('button.btn,a.btn')).map(b=>Math.round(b.getBoundingClientRect().height))`);
-check("every touch target >= 48px (mobile)", sizes.length >= 8 && sizes.every((h) => h >= 48), sizes.join(","));
+check("every touch target >= 48px (mobile)", sizes.length >= 6 && sizes.every((h) => h >= 48), sizes.join(","));
 check("no horizontal scroll on mobile", await ev("document.documentElement.scrollWidth<=window.innerWidth"));
 check("buttons are described for screen readers", await ev(`Array.from(document.querySelectorAll('button[data-act]')).every(b=>document.getElementById(b.getAttribute('aria-describedby')))`));
 await shot("mobile-pending");
 await open("", { w: 1280, h: 900, mobile: false }); await ready(); await shot("desktop-pending");
 check("two columns on desktop", await ev(`(()=>{const c=document.querySelectorAll('.card');return Math.abs(c[0].getBoundingClientRect().top-c[1].getBoundingClientRect().top)<4})()`));
+
+// ============ 1b. private inline playback ============
+reset(); await open(""); await ready();
+check("both players unlock and verify their exact version", await until(`document.querySelectorAll('.player.ready').length===2`, 30000), await ev(`Array.from(document.querySelectorAll('.player-msg')).map(m=>m.textContent).join('|')`));
+const pv = await ev(`JSON.stringify(Array.from(document.querySelectorAll('.player')).map(b=>{const v=b.querySelector('video');return {sha:b.dataset.sha, card:b.closest('.card').dataset.key.split('/')[2], src:v.src.slice(0,5), ctl:v.controls, inline:v.playsInline, w:v.videoWidth, h:v.videoHeight, d:Math.round(v.duration)}}))`);
+const players = JSON.parse(pv);
+check("player shows the version on its own card", players.every((x) => x.sha === x.card) && players[0].sha === FX.clips.stickman[0] && players[1].sha === FX.clips.realistic_footage[0], pv);
+check("players are inline blob: videos with native controls", players.every((x) => x.src === "blob:" && x.ctl && x.inline), pv);
+check("real decoded video 1080x1920, 20s", players.every((x) => x.w === 1080 && x.h === 1920 && x.d === 20), pv);
+const play = await ev(`(async()=>{const v=document.querySelectorAll('.player video')[0]; v.muted=true; v.currentTime=12; await new Promise(r=>{v.onseeked=r;setTimeout(r,4000)}); const seek=v.currentTime; await v.play(); await new Promise(r=>setTimeout(r,1200)); const t=v.currentTime; const playing=!v.paused; v.muted=false; const sound=!v.muted && v.volume>0; v.pause(); return JSON.stringify({seek,t,playing,sound,fs:typeof v.requestFullscreen==='function'||typeof v.webkitEnterFullscreen==='function'})})()`);
+const pl = JSON.parse(play);
+check("seeking works", Math.abs(pl.seek - 12) < 0.6, play);
+check("playback advances after play", pl.playing && pl.t > pl.seek + 0.5, play);
+check("sound can be turned on and fullscreen is available", pl.sound && pl.fs, play);
+check("player key never stored in the browser", await ev(`!JSON.stringify([localStorage,sessionStorage]).includes(${JSON.stringify(FX.key)})`));
+check("no Checks API calls (fine-grained tokens cannot use it)", !G.checksCalls);
+await ev(`document.querySelectorAll('.player video')[1].currentTime=8`); await sleep(400);
+await shot("mobile-player");
+await open("", { w: 1280, h: 900, mobile: false }); await ready();
+check("desktop players ready", await until(`document.querySelectorAll('.player.ready').length===2`, 30000));
+await shot("desktop-player");
+const mediaBefore = G.mediaHits;
+
+// playing a video is not interrupted by background refreshes
+await ev(`(async()=>{const v=document.querySelectorAll('.player video')[0]; v.muted=true; await v.play();})()`);
+G.entries[1].status = "rejected";
+await ev(`document.getElementById('refresh').click()`); await sleep(1500);
+check("refresh does not interrupt a playing preview", await ev(`!document.querySelectorAll('.player video')[0].paused`));
+await ev(`document.querySelectorAll('.player video')[0].pause()`);
+check("deferred update applies after pause", await until(`/Rejected/.test(${card("realistic_footage")}.innerText)`, 8000));
+
+// a swapped or tampered file is never played
+reset({ swapMedia: true }); await open(""); await ready();
+check("a file for another version is refused", await until(`/could not be unlocked/.test(${card("stickman")}.innerText)`, 30000) && await ev(`!${card("stickman")}.querySelector('video').src`), await text("stickman"));
+check("the other card still plays", await until(`${card("realistic_footage")}.querySelector('.player.ready')!==null`, 30000));
+
+// key missing or not readable
+reset({ noKey: true }); await open(""); await ready();
+check("missing key explained, nothing played", await until(`/not set up yet/.test(${card("stickman")}.innerText)`, 15000) && await ev(`!document.querySelector('.player.ready')`));
+reset(); await open("", { token: false }); await ready();
+check("unauthorized device: player asks for authorization and fetches no media", /Authorize this device to play/.test(await text("stickman")) && !G.mediaHits && !G.keyReads);
 
 // ============ 2. no device authorization: one-time setup, nothing dispatched ============
 reset(); await open("", { token: false }); await ready();
@@ -175,6 +223,7 @@ check("regenerate dispatches once to the regenerate workflow for that director o
 check("regenerate shows progress", await until(`/Making a fresh version/.test(${card("stickman")}.innerText)`, 5000));
 check("fresh version appears pending (version 2)", await until(`/New version/.test(${card("stickman")}.innerText) && /Fresh version ready/.test(${card("stickman")}.innerText)`, 30000), await text("stickman"));
 check("other director untouched", G.entries[1].sha256 === oldB && /Needs your decision/.test(await text("realistic_footage")));
+check("player switches to the fresh version", await until(`${card("stickman")}.querySelector('.player.ready') && ${card("stickman")}.querySelector('.player').dataset.sha===${JSON.stringify(FX.clips.stickman[1])}`, 30000), await text("stickman"));
 await shot("mobile-regenerated");
 await tap("stickman", "approve_upload"); await sleep(600);
 check("approval after regenerate targets the NEW video", G.dispatches.at(-1).inputs.video_sha256 === G.entries[0].sha256 && G.dispatches.at(-1).inputs.video_sha256 !== "a".repeat(63) + "1");
@@ -204,6 +253,7 @@ check("no pending lock left after a failed dispatch", await ev(`Object.keys(JSON
 // ============ 9. authorize page ============
 reset(); await open("authorize.html", { token: false }); await until("!!document.getElementById('go') && document.readyState==='complete'"); await sleep(200);
 await ev("document.getElementById('tok').value='ghp_FAKE'; document.getElementById('go').click()");
+check("authorize prefill asks for Actions write and Variables read", await ev(`/actions=write&variables=read/.test(document.getElementById('create').href) && /target_name=Majenayu/.test(document.getElementById('create').href)`));
 check("authorize saves the token only after GitHub checks", await until("!!localStorage.getItem('yasgu.device')") && JSON.parse(await ev("localStorage.getItem('yasgu.device')")).login === "Majenayush");
 reset(); G.userLogin = "someone-else"; await open("authorize.html", { token: false }); await until("!!document.getElementById('go') && document.readyState==='complete'"); await sleep(200);
 await ev("document.getElementById('tok').value='ghp_FAKE'; document.getElementById('go').click()"); await sleep(1200);

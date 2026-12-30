@@ -4,7 +4,7 @@
    The workflows re-check the owner account, hash, rights, kill switch, budget and duplicates before anything is uploaded. */
 (function () {
   "use strict";
-  const UI_VERSION = "1";
+  const UI_VERSION = "2";
   const DEVICE_KEY = "yasgu.device", PENDING_KEY = "yasgu.pending", VER_KEY = "yasgu.ui";
   const API = "https://api.github.com";
   const ORDER = ["stickman", "realistic_footage"];
@@ -17,7 +17,7 @@
   };
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const S = { entries: [], runs: [], msgs: {}, open: new Set(), sig: "", fetching: false };
+  const S = { entries: [], runs: [], open: new Set(), sig: "", fetching: false, deferred: false };
 
   function repo() {
     const m = /^([^.]+)\.github\.io$/.exec(location.hostname), seg = location.pathname.split("/")[1];
@@ -78,22 +78,75 @@
     } catch (e) { /* keep the old list */ }
   }
 
-  async function failureText(run) {
-    if (S.msgs[run.id]) return S.msgs[run.id];
-    let msg = run.conclusion === "skipped" ? "GitHub refused the request: this account is not an approved owner account." : "The workflow stopped. Open the details for the reason.";
-    try {
-      const jr = await gh(`/repos/${repo()}/actions/runs/${run.id}/jobs`);
-      const jobs = jr.ok ? (await jr.json()).jobs || [] : [];
-      for (const j of jobs) {
-        const ar = await gh(`/repos/${repo()}/check-runs/${j.id}/annotations`);
-        const ann = ar.ok ? await ar.json() : [];
-        const hit = ann.find((a) => a.annotation_level === "failure" && !/^Process completed/.test(a.message || ""));
-        if (hit) { msg = hit.message; break; }
-      }
-    } catch (e) { /* default message */ }
-    S.msgs[run.id] = msg.slice(0, 300);
-    return S.msgs[run.id];
+  function failureText(run, e) {
+    if (run.conclusion === "skipped") return "GitHub refused the request: this account is not an approved owner account.";
+    const n = e && e.notice;
+    if (n && String(n.run_id) === String(run.id) && n.message) return n.message;
+    return "The workflow stopped before finishing. Nothing was uploaded.";
   }
+
+  /* ---------- private inline player ----------
+     The Pages site only holds encrypted copies (media/<sha256>.bin). The key is the repository variable DIRECTOR_MEDIA_KEY,
+     readable only by collaborators, fetched with this device's token, kept in memory, never stored. The decrypted bytes
+     must hash to the exact version on the card before the player gets them. */
+  const MEDIA = { key: null, keyState: "", urls: {}, loading: {}, errors: {} };
+  const b64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+
+  async function mediaKey() {
+    if (MEDIA.key) return MEDIA.key;
+    if (!device()) throw new Error("Authorize this device to play previews here.");
+    const r = await gh(`/repos/${repo()}/actions/variables/DIRECTOR_MEDIA_KEY`);
+    if (r.status === 404) throw new Error("The private player is not set up yet (repository variable DIRECTOR_MEDIA_KEY), or this device's access cannot read it.");
+    if (r.status === 401 || r.status === 403) throw new Error("This device's access cannot read the player key. Authorize it again with Variables: read.");
+    if (!r.ok) throw new Error("Could not reach GitHub to unlock the preview.");
+    const raw = b64u(String((await r.json()).value || "").trim());
+    if (raw.length !== 32) throw new Error("The player key is not valid.");
+    MEDIA.key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    return MEDIA.key;
+  }
+
+  async function loadVideo(sha) {
+    if (MEDIA.urls[sha]) return MEDIA.urls[sha];
+    if (!MEDIA.loading[sha]) MEDIA.loading[sha] = (async () => {
+      const key = await mediaKey();
+      const r = await fetch(`media/${sha}.bin`);
+      if (r.status === 404) throw new Error("This version is still being prepared for the player. Refresh in a minute.");
+      if (!r.ok) throw new Error("Could not download the preview (HTTP " + r.status + ").");
+      const buf = new Uint8Array(await r.arrayBuffer());
+      if (String.fromCharCode(...buf.slice(0, 4)) !== "YPV1") throw new Error("The preview file is not valid.");
+      let plain;
+      try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(4, 16), additionalData: new TextEncoder().encode(sha) }, key, buf.slice(16)); }
+      catch (x) { throw new Error("The preview could not be unlocked for this version."); }
+      if (hex(await crypto.subtle.digest("SHA-256", plain)) !== sha) throw new Error("The preview does not match the version shown. It was not played.");
+      MEDIA.urls[sha] = URL.createObjectURL(new Blob([plain], { type: "video/mp4" }));
+      return MEDIA.urls[sha];
+    })().catch((x) => { delete MEDIA.loading[sha]; MEDIA.errors[sha] = x.message; throw x; });
+    return MEDIA.loading[sha];
+  }
+
+  function playerHtml(e, name) {
+    const sha = esc(e.sha256);
+    return `<div class="player" data-sha="${sha}"><video class="vid" data-sha="${sha}" controls playsinline webkit-playsinline preload="metadata"
+      aria-label="${esc(name)} preview" controlslist="nodownload noremoteplayback" disablepictureinpicture></video>
+      <div class="player-msg" aria-live="polite">${device() ? "Loading the private preview…" : "Authorize this device to play the preview here."}</div></div>`;
+  }
+
+  async function attachPlayers() {
+    const keep = new Set(latestPerDirector(S.entries).map((e) => e.sha256));
+    for (const [sha, url] of Object.entries(MEDIA.urls)) if (!keep.has(sha)) { URL.revokeObjectURL(url); delete MEDIA.urls[sha]; }
+    if (!device()) return;
+    for (const box of document.querySelectorAll(".player[data-sha]")) {
+      const sha = box.dataset.sha, v = box.querySelector("video"), msg = box.querySelector(".player-msg");
+      try {
+        const url = await loadVideo(sha);
+        if (!box.isConnected) continue;
+        if (v.src !== url) v.src = url;
+        msg.textContent = ""; box.classList.add("ready");
+      } catch (x) { if (box.isConnected) { msg.textContent = x.message; box.classList.add("error"); } }
+    }
+  }
+  const anyPlaying = () => Array.from(document.querySelectorAll("video")).some((v) => !v.paused && !v.ended);
 
   function runsFor(e) {
     return S.runs.filter((r) => r.display_title.includes(` ${e.job_id} ${e.director} ${e.sha256}`))
@@ -121,7 +174,6 @@
     return `<ol class="steps">${STEPS[action].map((t, i) => `<li class="${i < stage ? "done" : i === stage ? "now" : ""}"><span class="dot"></span>${esc(t)}</li>`).join("")}</ol>`;
   }
   function ytLink(u) { return /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(u || "") ? u : ""; }
-  function watchUrl(e) { return /^https:\/\/github\.com\//.test(e.watch_url || "") ? e.watch_url : `https://github.com/${repo()}/releases`; }
 
   function cardHtml(e, st) {
     const m = e.meta || {}, name = NAMES[e.director] || e.director, vis = String(m.privacy || "public").toLowerCase();
@@ -129,8 +181,7 @@
     const pill = { busy: ["Working…", "busy"], uploaded: ["Uploaded", "ok"], rejected: ["Rejected", "bad"], uncertain: ["Check YouTube", "warn"], pending: [(e.generation || 1) > 1 ? "New version" : "Needs your decision", "warn"] }[st.kind];
     let h = `<article class="card" data-key="${esc(k)}" aria-labelledby="n-${esc(e.director)}"><div class="head"><h2 class="name" id="n-${esc(e.director)}">${esc(name)}</h2><span class="pill ${pill[1]}">${esc(pill[0])}</span></div>
       <div class="title">${esc(m.title || e.topic)}</div><div class="meta">${esc(e.duration)} seconds${(e.generation || 1) > 1 ? " · version " + esc(e.generation) : ""}</div>
-      <div><a class="btn watch" href="${esc(watchUrl(e))}" target="_blank" rel="noopener noreferrer">▶ Watch privately</a>
-      <p class="hint">Opens on GitHub where you are already signed in. Only you can see it.</p></div>
+      ${st.kind === "uploaded" ? "" : playerHtml(e, name)}
       <details data-d="${esc(e.director)}" ${S.open.has(e.director) ? "open" : ""}><summary>Title, description and tags</summary><p class="desc">${esc(m.description || "")}</p><p class="desc">Tags: ${esc((m.tags || []).join(", "))}</p></details>`;
     if (st.kind === "busy") {
       h += `<div class="result" role="status"><strong>${esc({ approve_upload: "Approved. Uploading this video to YouTube.", reject: "Rejecting this version.", regenerate: "Making a fresh version." }[st.action] || "Working.")}</strong>${stepsHtml(st.action, st.stage)}${st.run ? `<p class="hint"><a href="${esc(st.run.html_url)}" target="_blank" rel="noopener noreferrer">Live progress on GitHub</a></p>` : ""}</div>`;
@@ -143,7 +194,7 @@
       h += `<div class="result bad"><strong>Rejected.</strong> This version will not be uploaded.</div>
         <div><button class="btn" data-act="regenerate" data-key="${esc(k)}" aria-describedby="rg-${esc(e.director)}">↻ Regenerate</button><p class="hint" id="rg-${esc(e.director)}">Renders only ${esc(name)} again. It comes back as a new version waiting for your decision.</p></div>`;
     } else {
-      if (st.failed) h += `<div class="result bad" id="f-${esc(e.director)}"><strong>That did not go through.</strong><p>${esc(S.msgs[st.failed.id] || "Checking why…")}</p><p class="hint">Nothing was uploaded. <a href="${esc(st.failed.html_url)}" target="_blank" rel="noopener noreferrer">Details</a></p></div>`;
+      if (st.failed) { const why = failureText(st.failed, e); h += `<div class="result bad" id="f-${esc(e.director)}"><strong>That did not go through.</strong><p>${esc(why)}</p>${/Nothing was uploaded/.test(why) ? "" : '<p class="hint">Nothing was uploaded.</p>'}</div>`; }
       else if ((e.generation || 1) > 1) h += `<div class="result ok"><strong>Fresh version ready.</strong> Earlier decisions do not apply to it.</div>`;
       h += `<div><button class="btn approve" data-act="approve_upload" data-key="${esc(k)}" aria-describedby="ap-${esc(e.director)}">✓ Approve and upload</button>
         <p class="hint" id="ap-${esc(e.director)}"><strong>Uploads this exact video to YouTube as ${esc(vis.toUpperCase())} on ${esc(chan)} right away.</strong> No further confirmation.</p></div>
@@ -153,13 +204,13 @@
     return h + "</article>";
   }
 
-  async function draw() {
+  async function draw(force) {
     const shown = latestPerDirector(S.entries), cards = $("cards");
     const states = shown.map((e) => [e, stateOf(e)]);
-    for (const [, st] of states) if (st.failed && !S.msgs[st.failed.id]) failureText(st.failed).then(() => { S.sig = ""; draw(); });
-    const sig = JSON.stringify([states.map(([e, s]) => [keyOf(e), e.status, s.kind, s.action, s.stage, s.failed && s.failed.id, S.msgs[s.failed && s.failed.id]]), !!device()]);
+    const sig = JSON.stringify([states.map(([e, s]) => [keyOf(e), e.status, s.kind, s.action, s.stage, s.failed && s.failed.id, e.notice && e.notice.run_id]), !!device()]);
     if (sig === S.sig) return;
-    S.sig = sig;
+    if (anyPlaying() && !force) { S.deferred = true; return; } // never interrupt the owner while a preview plays
+    S.sig = sig; S.deferred = false;
     cards.setAttribute("aria-busy", "false");
     cards.innerHTML = shown.length ? states.map(([e, s]) => cardHtml(e, s)).join("") : `<p class="empty">No previews are waiting.</p>`;
     const needSetup = shown.length && !device() && states.some(([, s]) => s.kind === "pending" || s.kind === "rejected");
@@ -170,6 +221,7 @@
     $("who").innerHTML = d ? `Decisions are sent as ${esc(d.login)} · <a href="authorize.html#forget">Remove this device</a>` : "";
     const busy = states.some(([, s]) => s.kind === "busy");
     $("status").textContent = busy ? "Working on your decision." : "";
+    attachPlayers();
   }
 
   async function dispatch(e, action) {
@@ -196,11 +248,11 @@
     b.disabled = true;
     p[k] = { action, ts: Date.now() };
     setPend(p);
-    S.sig = ""; draw();
+    S.sig = ""; draw(true);
     try { await dispatch(e, action); }
     catch (x) {
       const q = pend(); delete q[k]; setPend(q);
-      S.sig = ""; await draw();
+      S.sig = ""; await draw(true);
       const card = document.querySelector(`[data-key="${CSS.escape(k)}"]`);
       if (card) card.insertAdjacentHTML("afterbegin", `<div class="result bad" role="alert">${esc(x.message)}</div>`);
       return;
@@ -233,5 +285,7 @@
   document.addEventListener("click", onTap);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
   $("refresh").addEventListener("click", () => { S.sig = ""; tick(); });
+  document.addEventListener("pause", () => { if (S.deferred) draw(); }, true);
+  document.addEventListener("ended", () => { if (S.deferred) draw(); }, true);
   refreshCaches().then((reloading) => { if (!reloading) { tick().then(() => schedule()); } });
 })();

@@ -233,6 +233,23 @@ def replace_after_regen(old, new, manifest_path=None):
     return new
 
 
+def record_notice(job_id, director, run_id, action, message, manifest_path=None):
+    """Store why a run was refused on the director's current card, for the Pages screen (the Checks API is not
+    available to fine-grained tokens). Plain text only; never raises."""
+    try:
+        m = load_manifest(manifest_path)
+        e = next((x for x in m["entries"] if x.get("job_id") == job_id and x.get("director") == director), None)
+        if e is None or director not in DIRECTORS:
+            return None
+        text = " ".join(str(message or "").split())[:300]
+        e["notice"] = {"run_id": str(run_id or ""), "action": str(action), "message": text, "at": _now()}
+        public_manifest_check(m)
+        save_manifest(m, manifest_path)
+        return e["notice"]
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def public_manifest_check(m):
     """The manifest is published on Pages: it may hold hashes and metadata only."""
     text = json.dumps(m)
