@@ -50,7 +50,8 @@ function simulate(workflow, inputs) {
   setTimeout(() => { run.status = "in_progress"; }, 600);
   setTimeout(() => {
     run.status = "completed"; run.conclusion = "success";
-    const fail = (m) => { run.conclusion = "failure"; if (e) e.notice = { run_id: String(id), action: kind, message: m }; };
+    const fail = (m) => { run.conclusion = "failure"; if (e) e.notice = { run_id: String(id), action: kind, message: /Nothing was uploaded|unchanged/.test(m) ? m : m + (kind === "regenerate" ? " The current version is unchanged." : " Nothing was uploaded.") }; };
+    if (G.policy.failSilently) { run.conclusion = "failure"; return; } // old runs: no notice recorded
     if (G.policy.fail) return fail(G.policy.fail);
     if (!e || e.sha256 !== inputs.video_sha256) return fail("No preview with that hash is published for this director (stale approval).");
     if (kind === "regenerate") {
@@ -243,6 +244,15 @@ await tap("realistic_footage", "approve_upload");
 check("refusal reason shown", await until(`/rights attestation/.test(${card("realistic_footage")}.innerText) && /Nothing was uploaded/.test(${card("realistic_footage")}.innerText)`, 30000), await text("realistic_footage"));
 check("approve button available again after refusal", await ev(`!${card("realistic_footage")}.querySelector('[data-act=approve_upload]').disabled`));
 await shot("mobile-refused");
+
+// ============ 7b. failed runs without a recorded reason never claim "nothing was uploaded" ============
+reset({ failSilently: true }); await open(""); await ready();
+await tap("stickman", "approve_upload");
+check("failed upload without reason: accurate default text", await until(`/did not finish and the workflow found no finished YouTube video/.test(${card("stickman")}.innerText)`, 30000), await text("stickman"));
+check("failed upload never says nothing was uploaded", !/Nothing was uploaded/.test(await text("stickman")));
+await tap("realistic_footage", "regenerate");
+check("failed regenerate says the current version is unchanged", await until(`/fresh render did not finish\. The current version is unchanged/.test(${card("realistic_footage")}.innerText)`, 30000), await text("realistic_footage"));
+check("current version still playable after a failed regenerate", await until(`${card("realistic_footage")}.querySelector('.player.ready')!==null && ${card("realistic_footage")}.querySelector('.player').dataset.sha===${JSON.stringify(FX.clips.realistic_footage[0])}`, 30000));
 
 // ============ 8. expired authorization ============
 reset({ dispatchStatus: 401 }); await open(""); await ready();
