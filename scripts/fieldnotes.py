@@ -19,14 +19,18 @@ def cues(words, offset, script):
     letters = lambda s: re.sub("[^a-z0-9]", "", s.lower())
     if "".join(map(letters,tokens)) == "".join(letters(w["word"]) for w in words):
         aligned = []
+        spans = []
+        for w in words:
+            length = len(letters(w["word"]))
+            for i in range(length):
+                step = (w["end"]-w["start"])/length
+                spans.append((w["start"]+step*i,w["start"]+step*(i+1)))
         j = 0
         for token in tokens:
-            start = words[j]["start"]
-            part = ""
-            while len(part)<len(letters(token)):
-                part += letters(words[j]["word"])
-                j += 1
-            aligned.append(dict(word=token,start=start,end=words[j-1]["end"]))
+            size = len(letters(token))
+            if size:
+                aligned.append(dict(word=token,start=spans[j][0],end=spans[j+size-1][1]))
+                j += size
         words = aligned
     batch = []
     for w in words:
