@@ -1,7 +1,7 @@
 {
-  "name": "awesomecontents YASGU Studio",
-  "short_name": "awesomecontents",
-  "description": "Review, approve and publish one perfect Short a day.",
+  "name": "awesomecontents director previews",
+  "short_name": "Previews",
+  "description": "Pick which director version goes to YouTube.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

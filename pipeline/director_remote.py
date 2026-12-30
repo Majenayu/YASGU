@@ -196,6 +196,43 @@ def finish_upload(item_id, approval_id, manifest_path=None):
     return e
 
 
+def check_regen(job_id, director, sha256, generation, manifest_path=None):
+    """Refuse a regenerate that is stale, duplicated or touches an upload in flight. Returns the current entry."""
+    job_id, director, sha, _ = validate(job_id, director, "reject", sha256)
+    m = load_manifest(manifest_path)
+    e = find_entry(m, job_id, director)
+    if not e or e["sha256"] != sha:
+        raise RemoteError("This preview was already replaced (stale request).")
+    try:
+        gen = int(generation)
+    except (TypeError, ValueError):
+        raise RemoteError("Invalid generation.")
+    if gen != int(e.get("generation", 1)):
+        raise RemoteError("This preview was already regenerated (stale request).")
+    if e["status"] in ("uploading", "uploaded", "uncertain"):
+        raise RemoteError(f"Preview is {e['status']}; it cannot be regenerated.")
+    if any(i["status"] != "rejected" or i.get("youtube_video_id") for i in _bound_items(job_id, director, sha)):
+        raise RemoteError("This preview already has a queue item; it cannot be regenerated.")
+    budget.ensure_can_run()  # kill switch and daily budget
+    return e
+
+
+def replace_after_regen(old, new, manifest_path=None):
+    """Swap in the fresh render: pending again, new generation, so nothing approved earlier can apply to it."""
+    m = load_manifest(manifest_path)
+    cur = find_entry(m, old["job_id"], old["director"])
+    if not cur or cur["sha256"] != old["sha256"] or cur.get("generation", 1) != old.get("generation", 1):
+        raise RemoteError("The preview changed while it was regenerating; keeping the current one.")
+    new = dict(new, status="awaiting_review", generation=int(old.get("generation", 1)) + 1,
+               replaced_sha256=old["sha256"], regenerated=_now())
+    new.pop("error", None)
+    m["entries"].remove(cur)
+    m["entries"].append(new)
+    save_manifest(m, manifest_path)
+    runlog.log("director_regenerated", job=old["job_id"], director=old["director"], generation=new["generation"])
+    return new
+
+
 def public_manifest_check(m):
     """The manifest is published on Pages: it may hold hashes and metadata only."""
     text = json.dumps(m)
@@ -220,3 +257,34 @@ def download_asset(tag, dest, repo=None):
         subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream", f"repos/{repo}/releases/assets/{rel[0]}"],
                        stdout=f, check=True)
     return dest
+
+
+def _gh_json(args):
+    import subprocess
+    return json.loads(subprocess.run(["gh", "api", *args], capture_output=True, text=True, encoding="utf-8", check=True).stdout or "null")
+
+
+def release_by_tag(tag, repo=None):
+    """The (draft) release with this tag name, or None. Drafts only show for a token with write access."""
+    repo = repo or os.environ.get("GITHUB_REPOSITORY")
+    found = [r for page in _gh_json([f"repos/{repo}/releases", "--paginate", "--slurp"]) for r in page if r.get("tag_name") == tag]
+    if len(found) > 1:
+        raise RemoteError("More than one release has that tag.")
+    return found[0] if found else None
+
+
+def download_bundle(tag, dest_dir, repo=None):
+    """Download every asset of the job bundle release (storyboard, narration, captions, job.json) into dest_dir."""
+    import subprocess
+    repo = repo or os.environ.get("GITHUB_REPOSITORY")
+    rel = release_by_tag(tag, repo)
+    if not rel or not rel.get("assets"):
+        raise RemoteError("The job bundle for this preview is missing. Publish it again with scripts/director_publish.py.")
+    dest_dir = pathlib.Path(dest_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    for a in rel["assets"]:
+        name = pathlib.Path(a["name"]).name
+        with open(dest_dir / name, "wb") as f:
+            subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream", f"repos/{repo}/releases/assets/{a['id']}"],
+                           stdout=f, check=True)
+    return dest_dir

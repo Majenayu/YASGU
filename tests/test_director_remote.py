@@ -291,21 +291,30 @@ def test_workflow_is_owner_only_main_only_and_serialised():
 
 def test_pages_deploy_refreshes_after_a_decision():
     wf = yaml.safe_load((ROOT / ".github/workflows/deploy-pages.yml").read_text(encoding="utf-8"))
-    assert "Director preview decision (approve and upload, or reject)" in (wf.get("on", wf.get(True)))["workflow_run"]["workflows"]
+    names = (wf.get("on", wf.get(True)))["workflow_run"]["workflows"]
+    assert "Director preview decision (approve and upload, or reject)" in names and "Director preview regenerate" in names
     assert yaml.safe_load(_wf()[0])["name"] == "Director preview decision (approve and upload, or reject)"
 
 
-def test_pages_ui_keeps_the_token_in_the_tab_and_calls_only_github():
-    js = (ROOT / "docs/previews-actions.js").read_text(encoding="utf-8")
-    assert "localStorage" not in js and js.count("sessionStorage") >= 3
-    assert js.count("https://api.github.com/") == 2 and "fetch(" in js
-    assert js.count("Authorization") == 1  # only the one dispatch call carries the token
-    assert 'ref: "main"' in js and "director-review.yml" in js and "approve_upload" in js and '"reject"' in js
-    assert "commercial_use" in js and "data-pa=\"upload\"" in js and "data-pa=\"reject\"" in js
-    assert "<video" not in js  # media never served from Pages
-    assert "previews-actions.js" in (ROOT / "docs/index.html").read_text(encoding="utf-8", errors="replace")
-    assert "previews-actions.js" in (ROOT / "docs/previews.html").read_text(encoding="utf-8")
-    assert "mountPreviewsActions" in (ROOT / "docs/previews.js").read_text(encoding="utf-8")
+def test_pages_ui_is_director_only_and_calls_only_github():
+    js = (ROOT / "docs/director.js").read_text(encoding="utf-8")
+    assert js.count("https://api.github.com") == 1 and "localStorage.getItem(DEVICE_KEY)" in js
+    assert js.count("Authorization") == 1  # the token travels only on GitHub API calls
+    assert 'ref: "main"' in js and "director-review.yml" in js and "director-regenerate.yml" in js
+    assert "commercial_use" not in js and "rights_evidence" not in js  # rights come from the owner's standing attestation
+    assert "<video" not in js and "confirm(" not in js  # media never on Pages; Approve is one tap
+    home = (ROOT / "docs/index.html").read_text(encoding="utf-8")
+    assert "director.js" in home and "app.js" not in home and "Content-Security-Policy" in home
+    assert "script-src 'self'" in home and "connect-src 'self' https://api.github.com" in home
+    auth = (ROOT / "docs/authorize.html").read_text(encoding="utf-8")
+    assert "director.js" not in auth and "default-src 'none'" in auth
+    aj = (ROOT / "docs/authorize.js").read_text(encoding="utf-8")
+    assert "sessionStorage" not in aj and aj.count("localStorage.setItem") == 1
+    assert "http-equiv=\"refresh\"" in (ROOT / "docs/previews.html").read_text(encoding="utf-8")
+    assert (ROOT / "docs/studio.html").exists()  # old home kept, just not linked
+    sw = (ROOT / "docs/sw.js").read_text(encoding="utf-8")
+    assert "caches.delete" in sw and "unregister" in sw  # stale caches are cleared for returning visitors
     node = shutil.which("node")
     if node:
-        assert subprocess.run([node, "--check", str(ROOT / "docs/previews-actions.js")]).returncode == 0
+        for f in ("director.js", "authorize.js"):
+            assert subprocess.run([node, "--check", str(ROOT / "docs" / f)]).returncode == 0

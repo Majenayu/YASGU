@@ -1,17 +1,12 @@
-/* Service worker for the GitHub Pages copy only (app.js registers it on *.github.io). Network first, so data is always fresh; cache is only the offline fallback. */
-const CACHE = "yasgu-v6";
-self.addEventListener("install", (e) => { self.skipWaiting(); });
+/* Retired service worker. Earlier versions of this site cached pages offline, which could show stale screens.
+   This version deletes every cache and unregisters itself, so returning visitors always get the current page. */
+self.addEventListener("install", () => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("yasgu-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
-});
-self.addEventListener("fetch", (e) => {
-  const req = e.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
-  if (new URL(req.url).pathname.includes("/data/")) return; // fresh state only
-  e.respondWith(
-    fetch(req, { cache: "no-store" }).then((res) => {
-      if (res.ok && !/\.(mp4|mov)$/i.test(req.url)) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-      return res;
-    }).catch(() => caches.match(req).then((r) => r || caches.match("index.html")))
-  );
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((k) => caches.delete(k)));
+    await self.registration.unregister();
+    const clients = await self.clients.matchAll({ type: "window" });
+    clients.forEach((c) => c.navigate(c.url));
+  })());
 });

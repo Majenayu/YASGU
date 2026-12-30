@@ -15,6 +15,7 @@ on:
       - "Sync YouTube Views"
       - "Queue Action (approve / reject / regenerate)"
       - "Director preview decision (approve and upload, or reject)"
+      - "Director preview regenerate"
       - "Cloud Control (stop / resume)"
     types: [completed]
   workflow_dispatch:

@@ -206,8 +206,6 @@
 
   function mount(el) {
     injectCss();
-    // GitHub Pages has no backend: decisions go to GitHub Actions (docs/previews-actions.js).
-    if (onPages() && window.mountPreviewsActions) { P.root = el; return window.mountPreviewsActions(el); }
     P.root = el;
     el.onclick = (ev) => { const b = ev.target.closest("[data-pv]"); if (b && !b.disabled) act(b); };
     el.onkeydown = (ev) => { if (ev.key === "Enter" && ev.target.id === "pv-token") { const b = el.querySelector('[data-pv="login"]'); if (b) act(b); } };

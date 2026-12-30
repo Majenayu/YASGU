@@ -33,15 +33,19 @@ def main(argv=None):
             print(f"Rejected {e['director']} preview {e['job_id']} ({e['sha256']}).")
             return 0
         if mode == "reserve":
-            job, director, sha, _ = remote.validate(job, director, "approve_upload", sha,
-                                                    env.get("COMMERCIAL_USE") == "true", env.get("RIGHTS_EVIDENCE"))
+            standing = (env.get("STANDING_RIGHTS_EVIDENCE") or "").strip()
+            typed = (env.get("RIGHTS_EVIDENCE") or "").strip()
+            evidence = typed or standing
+            commercial = bool(standing) or (env.get("COMMERCIAL_USE") == "true" and bool(typed))
+            if not evidence:
+                raise remote.RemoteError("Owner rights attestation is not set up (repository variable DIRECTOR_RIGHTS_EVIDENCE). Nothing was uploaded.")
+            job, director, sha, _ = remote.validate(job, director, "approve_upload", sha, commercial, evidence)
             if env.get("GITHUB_ACTIONS") == "true":
                 upload.verify_channel()
             tag = remote.asset_tag(job, director, sha)
             dest = ROOT / "output" / "previews" / job / director / "preview.mp4"
             remote.download_asset(tag, dest)
-            item_id, _ = remote.prepare_upload(job, director, sha, env.get("COMMERCIAL_USE") == "true",
-                                               env.get("RIGHTS_EVIDENCE"), dest, approval)
+            item_id, _ = remote.prepare_upload(job, director, sha, commercial, evidence, dest, approval)
             _out("item_id", item_id)
             _out("approval_id", approval)
             print(f"Reserved queue item {item_id}. Commit it before uploading.")
@@ -51,9 +55,11 @@ def main(argv=None):
             print(f"UPLOADED {e['director']} {e['job_id']}: {e.get('youtube_url')}")
             return 0
     except upload.UploadUncertain as exc:
-        print(f"NEEDS LINK CHECK: {exc}. Do NOT upload again; link the existing YouTube video id.")
+        print(f"::error::Upload outcome unknown ({exc}). Do not upload again; link the existing YouTube video id.")
+        print("NEEDS LINK CHECK: do NOT upload again; link the existing YouTube video id.")
         return 2
     except Exception as exc:  # noqa: BLE001
+        print(f"::error::{exc}" if isinstance(exc, (remote.RemoteError, PermissionError)) else f"::error::{type(exc).__name__}: {exc}")
         print(f"REFUSED/FAILED: {type(exc).__name__}: {exc}")
         return 1
     print("Unknown mode.")

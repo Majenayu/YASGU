@@ -1,43 +1,59 @@
 # Director preview approval and upload
 
-Two stickman / realistic-footage previews of one storyboard are approved or rejected **independently**. Only a fresh,
-explicit **Approve & Upload** for one exact preview (job id + director + video SHA-256) can reach YouTube.
+The Pages home (`docs/index.html`) shows only the current **Stickman** and **Realistic footage** previews. Each is decided on its
+own. Old screens (Today, review, queue, history) are hidden, not deleted: the previous home is kept as `docs/studio.html` (used by the
+local dashboard) and all data files are untouched.
 
-## On GitHub Pages only (no server, tunnel or domain)
-1. Owner renders a job locally, then `python scripts/director_publish.py --job JOBID --create-releases`.
-   - Writes `docs/data/previews.json`: hashes, title, description, tags, rights credits. **No media, no secrets.**
-   - Stores each video as a **draft** GitHub release asset (`preview-<job>-<director>-<sha12>`), visible only to people with
-     write access to the repo. Commit and push `docs/data/previews.json`; Pages redeploys.
-2. Owner opens the Pages **Previews** tab. Each version has a "Watch on GitHub (sign-in required)" link, its metadata and hash.
-3. **Approve & Upload** (needs commercial-use confirmation, a rights reference and typing the hash prefix) or **Reject** sends
-   one `workflow_dispatch` to `.github/workflows/director-review.yml` for that director only:
-   - with a fine-grained token kept in the browser tab (`sessionStorage`, sent only to `api.github.com`), or
-   - without a token, the page opens the workflow form in GitHub with the values copied (GitHub's own login is the credential).
-4. The workflow runs only from `main`, only for the repository owner, serialised with the other state-changing workflows
-   (`yasgu-state`). It: checks the manifest hash is still the published one, downloads the draft asset and re-hashes it, checks rights,
-   kill switch (`data/kill_switch.json`) and the daily budget, refuses any preview that already has a queue item, creates the
-   approved queue item, persists the reservation by **committing before upload**, then calls `upload.upload_approved`
-   (which re-checks the hash and `_check_series_rights`). Outcomes: `uploaded`, `uncertain` (locked, link the existing id with
-   `upload-approved.yml` `link_youtube_id`), or back to `awaiting_review` after a failure before YouTube received anything.
-5. `docs/data/previews.json` is updated by the workflow; Pages redeploys through `deploy-pages.yml`.
+## What a decision does
+| Tap | Effect |
+| --- | --- |
+| **Approve and upload** | One tap, no confirm. Dispatches `director-review.yml` for that exact video; the workflow uploads it to YouTube. The button says what happens (public, on the channel). |
+| **Reject** | Records the rejection. That video can never be uploaded; only Regenerate brings the version back. |
+| **Regenerate** | Dispatches `director-regenerate.yml`: renders only that director again from the stored job bundle and replaces it with a new **pending** version (generation + 1) that needs a new approval. |
 
-Queue items created from a preview carry a `preview_binding`; `pipeline/upload.py` refuses them from any other path
-(`upload-approved.yml`, dashboard, MCP) unless the matching approval id is passed.
+The decision UI shows no hashes, tokens or workflow forms. The page keeps the hash and generation internally and sends them with the
+request, so a decision applies only to the video that was on screen. Progress (sent, checks and upload, finished) and results (YouTube
+link or the refusal reason) appear on the card.
 
-## Local dashboard (optional, same code path as tests)
-`python dashboard/app.py` shows the Previews tab with playable video and the same per-director Approve & Upload/Reject/Regenerate,
-protected by the owner login, CSRF and one-time intents (`pipeline/preview_auth.py`, `pipeline/preview_publish.py`).
-`dashboard/preview_server.py` is an optional minimal backend if a tunnel is ever added. `scripts/preview_sandbox.py` runs everything
-on isolated data with a simulated upload.
+## Watching privately
+Previews are **draft GitHub releases** (visible only to people with write access). "Watch privately" opens that page; you are already signed in to GitHub there.
+Pages cannot stream the video itself without exposing it, and a backend-free page cannot read private release assets without a token that
+can also write code, so this is the closest private option without a server.
 
-## Owner setup
-- Repository secrets `YOUTUBE_TOKEN`, `YOUTUBE_CLIENT_SECRET` (already present) and variable `YOUTUBE_CHANNEL_ID` (recommended).
-- Optional: a fine-grained personal access token for this repository only, permission **Actions: Read and write**, nothing else.
-- Merge this PR so `director-review.yml` exists on `main` (workflow_dispatch needs it there).
-- Local: `YASGU_OWNER_TOKEN` in `.env` only if you use the local dashboard login.
+## Sign-in (Pages + Actions only)
+GitHub OAuth needs a server-side secret and GitHub's token endpoints do not allow browser calls, so the page cannot do a real login.
+Instead there is a **one-time, separate** page, `authorize.html` (own script, strict CSP, never shows previews):
+1. Tap **Create access on GitHub** (pre-filled fine-grained token page). Choose repository `YASGU` only, Actions: Read and write, 90 days.
+2. Paste the token once and tap **Authorize**. The page checks with GitHub that it belongs to an approved owner account and can reach the workflow, then saves it in this browser's `localStorage`.
+3. Back on the previews, taps just work. **Remove this device** deletes it.
 
-## Limits
-- Reviewing the video requires GitHub sign-in (draft release); Pages itself never serves video.
-- Draft-release download and `workflow_dispatch` run only on GitHub, so they are covered by tests with simulated uploads and a
-  workflow-shape test, not by a live run.
-- `previews.json` titles and descriptions are public once pushed.
+Limits to know:
+- The token lives in this browser. Anything that can run script on this origin could read it; the pages use a strict CSP and no third-party scripts. Its power is limited to Actions on this repo, it expires, and it can be revoked at github.com/settings/personal-access-tokens.
+- The token alone cannot upload: workflows run only from `main`, only for the owner accounts in the job `if`, and still enforce hash, rights, kill switch, daily budget, reservation commit and duplicate protection.
+- The first approval after setup needs the rights attestation below.
+
+## Rights (no shortcut)
+`_check_series_rights` still runs. The owner sets the attestation **once** as repository variable `DIRECTOR_RIGHTS_EVIDENCE` (a short reference to
+the narration-voice and footage licence evidence). The workflow uses it as the commercial-use attestation for every approval and stores it with the queue item.
+If it is missing the approval is refused with a clear message and nothing is uploaded. Footage credits must also be complete.
+
+## Cache refresh
+`sw.js` is now a retired service worker that deletes every cache and unregisters itself. The page also clears old registrations/caches once per UI version.
+
+## Publishing a job for review
+`python scripts/director_publish.py --job JOBID --create-releases` writes `docs/data/previews.json` (hashes, metadata, private watch link, no media) and
+creates draft releases for each video and for the job bundle (storyboard, narration, captions) used by Regenerate. Commit and push the manifest.
+
+## Local dashboard
+`python dashboard/app.py` still serves the full studio with playable video, owner login, CSRF and one-time intents (`pipeline/preview_auth.py`, `pipeline/preview_publish.py`).
+`scripts/preview_sandbox.py` runs everything on isolated data with a simulated upload.
+
+## Setup checklist
+- Secrets `YOUTUBE_TOKEN`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_CHANNEL_ID` (exist).
+- Repository variable `DIRECTOR_RIGHTS_EVIDENCE` (owner's rights attestation).
+- Authorize each device once on `authorize.html`.
+- The regenerate workflow installs ffmpeg, node and the stickman renderer on the runner; realistic footage needs network access to Wikimedia.
+
+## Not covered by tests
+Real dispatches, draft-release download inside Actions, the real renders and the YouTube upload run only on GitHub; the code paths are covered with simulated uploads, fake directors,
+a mocked GitHub API in a real browser, and workflow-shape tests.

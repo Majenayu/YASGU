@@ -1,0 +1,79 @@
+name: Director preview regenerate
+
+# Dispatched from the Pages director screen for ONE director. Renders that director again from the stored job bundle
+# (same narration and captions), publishes the fresh video as a private draft release asset and replaces the manifest entry
+# with a new PENDING preview (generation + 1). The old video and any earlier decision no longer apply. Nothing is uploaded.
+# Kill switch and daily budget are checked first. Same owner-only, main-only guard as director-review.yml.
+
+run-name: Director regenerate ${{ inputs.job_id }} ${{ inputs.director }} ${{ inputs.video_sha256 }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      director:
+        description: "Director to render again"
+        required: true
+        type: choice
+        options: [stickman, realistic_footage]
+      job_id:
+        description: "Preview job id"
+        required: true
+        type: string
+      video_sha256:
+        description: "SHA-256 of the preview being replaced"
+        required: true
+        type: string
+      generation:
+        description: "Generation of the preview being replaced (prevents double regenerate)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: yasgu-state
+  cancel-in-progress: false
+
+jobs:
+  regenerate:
+    # Owner accounts: the repository owner and the owner's personal account (a write collaborator).
+    if: github.ref == 'refs/heads/main' && (github.actor == github.repository_owner || github.actor == 'Majenayush')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      JOB_ID: ${{ inputs.job_id }}
+      DIRECTOR: ${{ inputs.director }}
+      VIDEO_SHA256: ${{ inputs.video_sha256 }}
+      GENERATION: ${{ inputs.generation }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core
+      - run: pip install -r requirements.txt
+      - name: Install the stickman renderer
+        if: inputs.director == 'stickman'
+        run: npm install --prefix directors/stickman --no-audit --no-fund
+      - name: Render this director again (no upload)
+        run: python scripts/director_regen.py
+      - name: Commit the new pending preview
+        if: always()
+        run: |
+          python scripts/check_secrets.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for p in data docs/data; do [ -e "$p" ] && git add "$p"; done
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Director preview $DIRECTOR $JOB_ID: regenerated, awaiting approval"
+          git pull --rebase origin main
+          git push origin HEAD:main
