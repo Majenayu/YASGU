@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
+from dashboard import preview_api
 from pipeline import budget as budget_mod
 from pipeline import config as config_mod
 from pipeline import queue as queue_mod
@@ -50,6 +51,20 @@ async def no_cache(request: Request, call_next):
         resp.headers["Pragma"] = "no-cache"
         resp.headers["Expires"] = "0"
     return resp
+
+
+PROXY_HEADERS = ("x-forwarded-for", "x-forwarded-host", "forwarded", "cf-connecting-ip", "x-real-ip")
+
+
+@app.middleware("http")
+async def local_only_guard(request: Request, call_next):
+    """This full dashboard (queue, kill switch, uploads) is for this computer only. A request that came through a
+    proxy or tunnel may reach only the authenticated preview API. Use dashboard/preview_server.py to expose previews."""
+    path = request.url.path
+    if (any(h in request.headers for h in PROXY_HEADERS)
+            and not (path.startswith("/api/previews") or path.startswith("/api/auth"))):
+        return JSONResponse({"ok": False, "error": "This dashboard is local only."}, status_code=403)
+    return await call_next(request)
 
 
 # ---------- data helpers ----------
@@ -197,6 +212,12 @@ def thumbnail(item_id: str):
     if not p.exists():
         return HTMLResponse("<h3>Thumbnail not found</h3>", status_code=404)
     return FileResponse(str(p), media_type="image/jpeg")
+
+
+# ---------- director previews: authenticated side-by-side review and Approve & Upload ----------
+# Routes, auth, CSRF and the upload gate live in dashboard/preview_api.py. Nothing here uploads without a fresh,
+# explicit owner Approve & Upload of one exact preview.
+preview_api.install(app)
 
 
 # ---------- API: actions ----------

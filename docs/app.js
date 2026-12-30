@@ -1,6 +1,6 @@
 /* awesomecontents · YASGU Studio. Local mode: live /api. Cloud mode (GitHub Pages): read-only data/*.json. */
 const VERSION = "6";
-const VIEWS = [["home", "⌂", "Today"], ["review", "▶", "Review"], ["queue", "☰", "Queue"], ["stats", "▲", "Stats"], ["settings", "⚙", "Settings"]];
+const VIEWS = [["home", "⌂", "Today"], ["review", "▶", "Review"], ["queue", "☰", "Queue"], ["previews", "◧", "Previews"], ["stats", "▲", "Stats"], ["settings", "⚙", "Settings"]];
 let S = null, VIEW = (location.hash || "#home").slice(1), SEL = null, FILTER = "all", MODE = "local", POLL = null;
 const BUSY = new Set();
 const $ = (id) => document.getElementById(id);
@@ -215,7 +215,7 @@ function render() {
   const pend = items().filter((i) => i.status === "pending_approval").length;
   $("nav-side").innerHTML = VIEWS.map((v) => `<button class="nav-item ${v[0] === VIEW ? "active" : ""}" data-act="nav" data-val="${v[0]}"><span class="nav-ico">${v[1]}</span>${v[2]}${v[0] === "review" && pend ? `<span class="nav-badge">${pend}</span>` : ""}</button>`).join("");
   $("nav-bottom").innerHTML = VIEWS.map((v) => `<button class="bnav-item ${v[0] === VIEW ? "active" : ""}" data-act="nav" data-val="${v[0]}"><span class="bnav-ico">${v[1]}</span><span>${v[2]}</span></button>`).join("");
-  const titles = { home: "Today", review: "Review", queue: "Queue", stats: "Analytics", settings: "Settings" };
+  const titles = { home: "Today", review: "Review", queue: "Queue", previews: "Director previews", stats: "Analytics", settings: "Settings" };
   $("page-title").textContent = titles[VIEW];
   $("page-sub").textContent = "Channel " + (S.channel || "awesomecontents") + " · " + (MODE === "local" ? "live" : "cloud view");
   const b = S.budget || {};
@@ -225,8 +225,9 @@ function render() {
   pill.className = "mode-pill" + (MODE === "local" ? " live" : "");
   $("btn-kill").textContent = b.kill_switch ? "▶ RESUME" : "■ STOP ALL";
   $("ver").textContent = "v" + VERSION;
-  const fn = { home: vHome, review: vReview, queue: vQueue, stats: vStats, settings: vSettings }[VIEW];
+  const fn = { home: vHome, review: vReview, queue: vQueue, previews: window.vPreviews || (() => ""), stats: vStats, settings: vSettings }[VIEW];
   $("view").innerHTML = fn();
+  if (VIEW === "previews" && window.mountPreviews) window.mountPreviews($("pv-root"));
 }
 
 /* Run one action: disable the button, show loading text, toast the result or the error, refresh state. */

@@ -1,0 +1,125 @@
+name: Director preview decision (approve and upload, or reject)
+
+# Dispatched from the GitHub Pages "Previews" tab, one director at a time.
+# approve_upload: uploads ONLY the exact job + director + video sha256 given here, after the owner confirms rights.
+# reject: records the rejection. Neither touches any other preview or queue item.
+# Runs only from main and only for the repository owner. Same reservation-before-upload steps as upload-approved.yml.
+
+run-name: Director ${{ inputs.decision }} ${{ inputs.job_id }} ${{ inputs.director }} ${{ inputs.video_sha256 }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      decision:
+        description: "approve_upload or reject"
+        required: true
+        type: choice
+        options: [approve_upload, reject]
+      director:
+        description: "Director being decided"
+        required: true
+        type: choice
+        options: [stickman, realistic_footage]
+      job_id:
+        description: "Preview job id (shown on the Previews tab)"
+        required: true
+        type: string
+      video_sha256:
+        description: "SHA-256 of the exact video you reviewed"
+        required: true
+        type: string
+      commercial_use:
+        description: "I confirm commercial-use rights for this narration and footage (approve_upload only)"
+        required: false
+        default: false
+        type: boolean
+      rights_evidence:
+        description: "Short rights evidence reference (approve_upload only)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: yasgu-state
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JOB_ID: ${{ inputs.job_id }}
+      DIRECTOR: ${{ inputs.director }}
+      VIDEO_SHA256: ${{ inputs.video_sha256 }}
+      COMMERCIAL_USE: ${{ inputs.commercial_use }}
+      RIGHTS_EVIDENCE: ${{ inputs.rights_evidence }}
+      GH_TOKEN: ${{ github.token }}
+      YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Reject
+        if: inputs.decision == 'reject'
+        run: python scripts/director_review.py reject
+
+      - name: Prepare YouTube auth from GitHub Secrets
+        if: inputs.decision == 'approve_upload'
+        env:
+          YOUTUBE_TOKEN: ${{ secrets.YOUTUBE_TOKEN }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: python scripts/setup_youtube_secrets.py --require-token
+
+      - name: Verify hash, rights, kill switch and budget, then persist the reservation (no upload yet)
+        id: reserve
+        if: inputs.decision == 'approve_upload'
+        run: python scripts/director_review.py reserve
+
+      - name: Commit the reservation before sending anything
+        if: inputs.decision == 'approve_upload'
+        run: |
+          python scripts/check_secrets.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add queue/queue.json docs/data/previews.json
+          git commit -m "Reserve director preview upload $JOB_ID $DIRECTOR"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Upload to YouTube
+        id: upload
+        if: inputs.decision == 'approve_upload'
+        continue-on-error: true
+        env:
+          ITEM_ID: ${{ steps.reserve.outputs.item_id }}
+          APPROVAL_ID: ${{ steps.reserve.outputs.approval_id }}
+        run: python scripts/director_review.py upload
+
+      - name: Commit outcome
+        if: always()
+        run: |
+          python scripts/check_secrets.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for p in queue data docs/data; do [ -e "$p" ] && git add "$p"; done
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Director preview $DIRECTOR $JOB_ID: record outcome"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Fail if the upload step failed
+        if: steps.upload.outcome == 'failure'
+        run: |
+          echo "Upload step failed. If it says NEEDS LINK CHECK do NOT upload again; link the existing YouTube id."
+          exit 1

@@ -1,0 +1,64 @@
+"""Run by .github/workflows/director-review.yml. Modes: reject | reserve | upload.
+
+Inputs come from environment variables set by the workflow (never from shell-interpolated text).
+Exit codes: 0 done, 1 refused or failed (nothing uploaded unless the message says otherwise), 2 needs link check.
+"""
+import os
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from pipeline import director_remote as remote  # noqa: E402
+from pipeline import upload  # noqa: E402
+
+
+def _out(name, value):
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"{name}={value}\n")
+
+
+def main(argv=None):
+    mode = (argv or sys.argv[1:] or [""])[0]
+    env = os.environ
+    job, director, sha = env.get("JOB_ID"), env.get("DIRECTOR"), env.get("VIDEO_SHA256")
+    approval = f"{env.get('GITHUB_RUN_ID', 'local')}-{env.get('GITHUB_RUN_ATTEMPT', '1')}"
+    try:
+        if mode == "reject":
+            e = remote.reject(job, director, sha)
+            print(f"Rejected {e['director']} preview {e['job_id']} ({e['sha256']}).")
+            return 0
+        if mode == "reserve":
+            job, director, sha, _ = remote.validate(job, director, "approve_upload", sha,
+                                                    env.get("COMMERCIAL_USE") == "true", env.get("RIGHTS_EVIDENCE"))
+            if env.get("GITHUB_ACTIONS") == "true":
+                upload.verify_channel()
+            tag = remote.asset_tag(job, director, sha)
+            dest = ROOT / "output" / "previews" / job / director / "preview.mp4"
+            remote.download_asset(tag, dest)
+            item_id, _ = remote.prepare_upload(job, director, sha, env.get("COMMERCIAL_USE") == "true",
+                                               env.get("RIGHTS_EVIDENCE"), dest, approval)
+            _out("item_id", item_id)
+            _out("approval_id", approval)
+            print(f"Reserved queue item {item_id}. Commit it before uploading.")
+            return 0
+        if mode == "upload":
+            e = remote.finish_upload(env["ITEM_ID"], env["APPROVAL_ID"])
+            print(f"UPLOADED {e['director']} {e['job_id']}: {e.get('youtube_url')}")
+            return 0
+    except upload.UploadUncertain as exc:
+        print(f"NEEDS LINK CHECK: {exc}. Do NOT upload again; link the existing YouTube video id.")
+        return 2
+    except Exception as exc:  # noqa: BLE001
+        print(f"REFUSED/FAILED: {type(exc).__name__}: {exc}")
+        return 1
+    print("Unknown mode.")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

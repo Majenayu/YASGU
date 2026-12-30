@@ -43,6 +43,9 @@ def public_item(item):
     out = {k: item.get(k) for k in ITEM_FIELDS}
     out["checks"] = public_checks(item.get("checks"))
     out["metadata"] = metadata.for_item(item)
+    if isinstance(out["metadata"], dict) and out["metadata"].get("preview_binding"):
+        # Director-preview uploads: hashes, approval ids and the owner's rights reference stay private.
+        out["metadata"] = {k: v for k, v in out["metadata"].items() if k not in ("preview_binding", "narration_rights")}
     # Local file paths are never exported (laptop paths, private storage).
     out["has_local_preview"] = bool(item.get("video_path"))
     return out

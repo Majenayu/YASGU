@@ -39,3 +39,6 @@ assets/songs/
 assets/fonts/*
 # ---- Test queue (never uploaded, not shared) ----
 queue/test_queue.json
+
+# ---- Node dependencies (project-local) ----
+node_modules/
