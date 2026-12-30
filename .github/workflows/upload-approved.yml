@@ -60,7 +60,7 @@ jobs:
         env:
           ITEM_ID: ${{ inputs.item_id }}
           APPROVE_REVIEWED: ${{ inputs.approve_reviewed }}
-          YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+          YOUTUBE_CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID || vars.YOUTUBE_CHANNEL_ID }}
         run: |
           if [ "$APPROVE_REVIEWED" = "true" ]; then python scripts/queue_action.py --item-id "$ITEM_ID" --action approve; fi
           python scripts/upload_approved.py --item-id "$ITEM_ID" --reserve-run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
