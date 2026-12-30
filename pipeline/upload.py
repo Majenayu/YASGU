@@ -297,6 +297,18 @@ def verify_channel():
     return matching[0]["id"]
 
 
+def _check_series_rights(item):
+    meta = item.get("metadata") or {}
+    if not meta.get("series_key"):
+        return
+    rights = meta.get("narration_rights") or {}
+    if (rights.get("commercial_use") is not True
+            or not str(rights.get("evidence_reference") or "").strip()
+            or rights.get("voice") != item.get("voice")
+            or not item.get("voice")):
+        raise PermissionError("Field Notes preview only. Verify commercial narration rights for the rendered audio before upload.")
+
+
 def reserve_for_workflow(item_id, reservation):
     """Persist an approval lock before an irreversible cloud upload."""
     if not reservation:
@@ -306,6 +318,7 @@ def reserve_for_workflow(item_id, reservation):
         raise PermissionError("Only approved, non-test, not-yet-uploaded items may be reserved.")
     if not item.get("video_url"):
         raise PermissionError("No published preview asset. Re-render before uploading.")
+    _check_series_rights(item)
     budget.ensure_can_run()
     queue.mark_uploading(item_id)
     return queue.update(item_id, upload_reservation=reservation)
@@ -317,6 +330,7 @@ def upload_approved(item_id, title=None, description=None, client_secret=None, r
     if os.environ.get("GITHUB_ACTIONS") == "true" and not reservation:
         raise PermissionError("Cloud uploads require a persisted reservation.")
     item = queue.get(item_id)
+    _check_series_rights(item)
     if item.get("test"):
         raise PermissionError(f"Item {item_id} is a test item and can never be uploaded.")
     if item.get("youtube_video_id"):

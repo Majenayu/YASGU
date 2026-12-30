@@ -7,6 +7,21 @@ from scripts import fieldnotes as f
 from scripts.channel_report import inventory
 
 
+def test_publication_requires_voice_clearance(monkeypatch):
+    from pipeline import upload
+    item=dict(status="approved",video_url="preview",voice="demo",metadata={"series_key":"film"})
+    monkeypatch.setattr(upload.queue,"get",lambda _:item)
+    with pytest.raises(PermissionError,match="narration"):
+        upload.reserve_for_workflow("a","run")
+    with pytest.raises(PermissionError,match="narration"):
+        upload.upload_approved("a",reservation="run")
+    item["metadata"]["narration_rights"]=dict(commercial_use=True,evidence_reference="receipt",voice="other")
+    with pytest.raises(PermissionError):
+        upload._check_series_rights(item)
+    item["metadata"]["narration_rights"]["voice"]="demo"
+    upload._check_series_rights(item)
+
+
 def test_punctuation_and_offsets():
     assert list(f.cues([dict(word="tennewtons",start=0,end=1)],0,"Ten newtons."))==[(0,1,"Ten newtons.")]
     words=[dict(word=w,start=i,end=i+.5) for i,w in enumerate(["It","s","easy","How"])]
