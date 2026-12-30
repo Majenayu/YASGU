@@ -47,10 +47,11 @@ def stamp(t):
     return f"00:{minutes:02}:{ms//1000:02},{ms%1000:03}"
 
 
-def build(name):
-    wide = name=="film"
-    stories = [s for s in STORIES if wide or s[0]==name]
-    title = TITLE if wide else stories[0][1]
+def build(name, edition=None):
+    wide = edition.WIDE if edition else name=="film"
+    stories = edition.STORIES if edition else [s for s in STORIES if wide or s[0]==name]
+    title = edition.TITLE if edition else TITLE if wide else stories[0][1]
+    draw_frame = edition.frame if edition else frame
     folder = Path("output/fieldnotes")/name
     folder.mkdir(exist_ok=True, parents=True)
     script, timeline, captions, audio = [], [], [], []
@@ -68,7 +69,7 @@ def build(name):
         captions.extend(cues(words,seconds,text))
         audio.append("file '"+path.name+"'")
         seconds+=length
-    if not (350<=seconds<=600 if wide else 28<=seconds<=58):
+    if not (350<=seconds<=(1200 if getattr(edition,"SPECIAL",False) else 600) if wide else 28<=seconds<=58):
         raise ValueError(f"Review narration pace: {seconds}")
     (folder/"audio.txt").write_text("\n".join(audio))
     (folder/"script.txt").write_text("\n\n".join(script))
@@ -91,9 +92,11 @@ def build(name):
                 j+=1
             a,b,label=captions[j]
             stop=next((at for at,_ in timeline if at>t),seconds)
-            im=frame(key,t-start,label if a-.15<=t<b+.24 else "",t/seconds,wide,(t-start)/(stop-start))
+            im=draw_frame(key,t-start,label if a-.15<=t<b+.24 else "",t/seconds,wide,(t-start)/(stop-start))
+            if im.mode != "RGB" or im.size != ((960,540) if wide else (540,960)):
+                raise ValueError("Frame dimensions or pixel format inconsistent")
             if i==FPS:
-                frame(key,1,"Where does the extra force come from?" if wide else title,0,wide).resize(
+                draw_frame(key,1,title if edition else "Where does the extra force come from?" if wide else title,0,wide,0).resize(
                     (1280,720) if wide else (1080,1920)).save(folder/"thumbnail.jpg",quality=94)
             enc.stdin.write(im.tobytes())
     if enc.returncode:
@@ -108,10 +111,13 @@ def build(name):
     if "black_start:" in report or "silence_start:" in report or not re.search(r"mean_volume: -(?:[1-2]?\d)\.",report):
         raise ValueError("Review silence, image or volume")
     sources=[MECHANICS,FLUID] if wide else [FLUID if name=="hydraulics" else MECHANICS]
+    if edition:
+        sources=edition.SOURCES
     chapters="\n".join(f"{int(t)//60:02}:{int(t)%60:02} {k.title()}" for t,k in timeline) if wide else ""
-    meta=dict(title=title,description="Idealized machines explained with original diagrams.\n"+chapters+
+    intro=edition.SUMMARY if edition else "Idealized machines explained with original diagrams."
+    meta=dict(title=title,description=intro+"\n"+chapters+
               "\nSources\n"+"\n".join(sources)+"\nSynthetic narration. Illustrations are schematic.",
-              tags=["engineering","physics","simple machines"],category_id="27",made_for_kids=False,
+              tags=edition.TAGS if edition else ["engineering","physics","simple machines"],category_id="27",made_for_kids=False,
               sources=sources,series_key=name,visuals="Original animated diagrams",music=None)
     (folder/"metadata.json").write_text(json.dumps(meta,indent=2))
     print(title,seconds,flush=True)

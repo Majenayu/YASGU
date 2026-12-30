@@ -1,0 +1,41 @@
+name: New episode previews
+on:
+  push:
+    branches: [developer]
+    paths: ["editions/*.py"]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q -r requirements.txt
+      - name: Render changed episodes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git diff --diff-filter=AMR --name-only -z "$BEFORE" HEAD -- 'editions/*.py' > "$RUNNER_TEMP/editions"
+          mapfile -d '' -t files < "$RUNNER_TEMP/editions"
+          python -m scripts.edition "${files[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-${{ github.run_number }}
+          path: |
+            output/fieldnotes/edition_*/final.mp4
+            output/fieldnotes/edition_*/thumbnail.jpg
+            output/fieldnotes/edition_*/captions.srt
+            output/fieldnotes/edition_*/script.txt
+            output/fieldnotes/edition_*/metadata.json
+            output/fieldnotes/edition_*/REVIEW.txt
+          if-no-files-found: error
