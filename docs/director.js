@@ -79,10 +79,14 @@
   }
 
   function failureText(run, e) {
-    if (run.conclusion === "skipped") return "GitHub refused the request: this account is not an approved owner account.";
+    if (run.conclusion === "skipped") return "GitHub refused the request: this account is not an approved owner account. Nothing was uploaded.";
     const n = e && e.notice;
     if (n && String(n.run_id) === String(run.id) && n.message) return n.message;
-    return "The workflow stopped before finishing. Nothing was uploaded.";
+    const kind = kindOf(run);
+    if (kind === "regenerate") return "The fresh render did not finish. The current version is unchanged.";
+    if (kind === "reject") return "The rejection was not recorded. This version is still waiting for your decision.";
+    if (run.conclusion === "cancelled") return "The run was cancelled. Check the upload status before approving again.";
+    return "The upload did not finish and the workflow found no finished YouTube video. Approve again to retry.";
   }
 
   /* ---------- private inline player ----------
@@ -194,7 +198,7 @@
       h += `<div class="result bad"><strong>Rejected.</strong> This version will not be uploaded.</div>
         <div><button class="btn" data-act="regenerate" data-key="${esc(k)}" aria-describedby="rg-${esc(e.director)}">↻ Regenerate</button><p class="hint" id="rg-${esc(e.director)}">Renders only ${esc(name)} again. It comes back as a new version waiting for your decision.</p></div>`;
     } else {
-      if (st.failed) { const why = failureText(st.failed, e); h += `<div class="result bad" id="f-${esc(e.director)}"><strong>That did not go through.</strong><p>${esc(why)}</p>${/Nothing was uploaded/.test(why) ? "" : '<p class="hint">Nothing was uploaded.</p>'}</div>`; }
+      if (st.failed) { const why = failureText(st.failed, e); h += `<div class="result bad" id="f-${esc(e.director)}"><strong>That did not go through.</strong><p>${esc(why)}</p></div>`; }
       else if ((e.generation || 1) > 1) h += `<div class="result ok"><strong>Fresh version ready.</strong> Earlier decisions do not apply to it.</div>`;
       h += `<div><button class="btn approve" data-act="approve_upload" data-key="${esc(k)}" aria-describedby="ap-${esc(e.director)}">✓ Approve and upload</button>
         <p class="hint" id="ap-${esc(e.director)}"><strong>Uploads this exact video to YouTube as ${esc(vis.toUpperCase())} on ${esc(chan)} right away.</strong> No further confirmation.</p></div>

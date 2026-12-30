@@ -188,10 +188,11 @@ def save_video_id(item_id, youtube_video_id):
     vid = str(youtube_video_id)
     runlog.log("queue_video_id_saved", id=item_id, youtube_video_id=vid)
     return update(item_id, youtube_video_id=vid, youtube_url="https://www.youtube.com/watch?v=" + vid)
-def mark_upload_failed(item_id, error):
-    """Upload failed before YouTube got anything (safe to retry). Back to approved with a clear message."""
+def mark_upload_failed(item_id, error, note=None):
+    """Upload failed and YouTube cannot have a finished video (safe to retry). Back to approved with a clear message."""
     set_status(item_id, "approved")
-    return update(item_id, upload_reservation=None, upload_error=str(error)[:400], upload_note="Upload failed. Nothing reached YouTube. You can retry.")
+    return update(item_id, upload_reservation=None, upload_error=str(error)[:400],
+                  upload_note=note or "Upload failed. Nothing reached YouTube. You can retry.")
 def mark_uploaded(item_id, youtube_video_id, privacy="public", source="upload"):
     set_status(item_id, "uploaded_private")
     vid = str(youtube_video_id)

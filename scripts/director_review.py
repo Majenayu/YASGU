@@ -59,10 +59,26 @@ def main(argv=None):
         print(f"::error::Upload outcome unknown ({exc}). Do not upload again; link the existing YouTube video id.")
         print("NEEDS LINK CHECK: do NOT upload again; link the existing YouTube video id.")
         return 2
+    except upload.UploadIncomplete as exc:
+        remote.record_notice(job, director, env.get("GITHUB_RUN_ID"), mode, upload.INCOMPLETE_NOTE)
+        print(f"::error::{exc}")
+        print(f"UPLOAD INCOMPLETE: {exc}")
+        return 1
     except Exception as exc:  # noqa: BLE001
         safe = isinstance(exc, (remote.RemoteError, PermissionError)) or type(exc).__name__ in ("KillSwitchOn", "BudgetExceeded")
-        remote.record_notice(job, director, env.get("GITHUB_RUN_ID"), mode,
-                             (str(exc) if safe else "The workflow failed before anything was uploaded.") + " Nothing was uploaded.")
+        if mode == "upload":
+            # finish_upload already decided from the queue item; describe what it decided, never guess.
+            e = next((x for x in remote.load_manifest()["entries"] if x.get("queue_item_id") == env.get("ITEM_ID")), None)
+            state = (e or {}).get("status")
+            if state == "uncertain":
+                text = "The upload reply was lost. Check YouTube before doing anything else."
+            elif state == "uploaded":
+                text = "Uploaded, but a later step failed."
+            else:
+                text = f"The upload failed before YouTube created a video ({upload._friendly_error(exc)}). Approve again to retry."
+        else:
+            text = (str(exc) if safe else "The workflow failed before anything was uploaded.") + " Nothing was uploaded."
+        remote.record_notice(job, director, env.get("GITHUB_RUN_ID"), mode, text)
         print(f"::error::{exc}" if isinstance(exc, (remote.RemoteError, PermissionError)) else f"::error::{type(exc).__name__}: {exc}")
         print(f"REFUSED/FAILED: {type(exc).__name__}: {exc}")
         return 1

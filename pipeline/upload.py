@@ -32,6 +32,15 @@ class UploadUncertain(RuntimeError):
     """The upload reply was lost. YouTube may already have the video. Never upload this item again."""
 
 
+class UploadIncomplete(RuntimeError):
+    """The resumable upload stopped before its last chunk was sent. YouTube only creates the video when every byte
+    has arrived, so no video exists from this attempt. A fresh, explicit approval may try again."""
+
+
+INCOMPLETE_NOTE = ("The upload stopped before the whole file was sent, so YouTube did not create a video. "
+                   "Approve again to retry.")
+
+
 def _client_secret_path(client_secret=None):
     raw = client_secret or config.env("YOUTUBE_CLIENT_SECRET_FILE") or "client_secret.json"
     p = pathlib.Path(raw)
@@ -105,14 +114,29 @@ def _get_creds(secret=None):
 
 
 HTTP_TIMEOUT = 600  # seconds per request: a 1 MB chunk on a slow line must not hit a short write timeout
+
+
+def _build_http():
+    """httplib2 client for the YouTube API with our long timeout.
+
+    YouTube answers every non-final chunk of a resumable upload with "308 Resume Incomplete" and no Location header.
+    httplib2 treats 308 as a permanent redirect and raises RedirectMissingLocation on the first chunk, which is exactly
+    what googleapiclient.http.build_http() prevents by removing 308 from the redirect codes. Building our own
+    httplib2.Http (to set the timeout) skipped that, so we do the same here.
+    """
+    import httplib2
+    http = httplib2.Http(timeout=HTTP_TIMEOUT)
+    http.redirect_codes = set(http.redirect_codes) - {308}
+    return http
+
+
 def _youtube_service(client_secret=None):
     from googleapiclient.discovery import build
     secret = _client_secret_path(client_secret)
     creds = _get_creds(secret if client_secret is not None else None)
     try:
         import google_auth_httplib2
-        import httplib2
-        http = google_auth_httplib2.AuthorizedHttp(creds, http=httplib2.Http(timeout=HTTP_TIMEOUT))
+        http = google_auth_httplib2.AuthorizedHttp(creds, http=_build_http())
         return build("youtube", "v3", http=http)
     except ImportError:
         return build("youtube", "v3", credentials=creds)
@@ -199,6 +223,9 @@ def upload_video(
     resp, retries, sent = None, 0, 0
     runlog.log("upload_start", bytes=size, chunk=CHUNK_SIZE, privacy=privacy)
     while resp is None:
+        # Where this request starts. If it fails before the last chunk was sent, the upload cannot have completed.
+        pos = int(getattr(req, "resumable_progress", 0) or 0)
+        final_chunk = size <= 0 or pos + CHUNK_SIZE >= size
         try:
             status, resp = req.next_chunk()
             retries = 0  # a good chunk resets the retry counter
@@ -213,12 +240,17 @@ def upload_video(
             if retryable and retries <= max_retries:
                 _sleep(min(60, 2 ** retries))
                 continue
-            found = _find_recent_upload(yt, title, started) if (sent > 0 or _is_timeout_error(e)) else None
+            session = getattr(req, "resumable_uri", "unknown")  # fakes without the attribute stay conservative
+            if session not in (None, "unknown") and not final_chunk:
+                runlog.log("upload_incomplete", sent_bytes=max(sent, pos), total_bytes=size, error=msg)
+                raise UploadIncomplete(f"Upload stopped at byte {max(sent, pos)} of {size} ({msg}). {INCOMPLETE_NOTE}") from e
+            maybe_sent = sent > 0 or pos > 0 or _is_timeout_error(e) or (session not in (None, "unknown") and final_chunk)
+            found = _find_recent_upload(yt, title, started) if maybe_sent else None
             if found:
                 runlog.log("upload_recovered_by_lookup", youtube_video_id=found)
                 resp = {"id": found}
                 break
-            if sent > 0 or _is_timeout_error(e):
+            if maybe_sent:
                 raise UploadUncertain(
                     f"Upload reply was lost after {retries} tries ({msg}). YouTube may already have the video."
                 ) from e
@@ -410,6 +442,8 @@ def upload_approved(item_id, title=None, description=None, client_secret=None, r
     except Exception as e:
         if queue.get(item_id).get("youtube_video_id"):
             queue.mark_needs_link_check(item_id, f"Video id saved but a later step failed: {_friendly_error(e)}")
+        elif isinstance(e, UploadIncomplete):
+            queue.mark_upload_failed(item_id, str(e), note=INCOMPLETE_NOTE)
         else:
             queue.mark_upload_failed(item_id, _friendly_error(e))
         raise
