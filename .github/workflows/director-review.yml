@@ -3,7 +3,7 @@ name: Director preview decision (approve and upload, or reject)
 # Dispatched from the GitHub Pages "Previews" tab, one director at a time.
 # approve_upload: uploads ONLY the exact job + director + video sha256 given here, after the owner confirms rights.
 # reject: records the rejection. Neither touches any other preview or queue item.
-# Runs only from main and only for the repository owner. Same reservation-before-upload steps as upload-approved.yml.
+# Runs only from main and only for the owner accounts listed in the job condition. Same reservation-before-upload steps as upload-approved.yml.
 
 run-name: Director ${{ inputs.decision }} ${{ inputs.job_id }} ${{ inputs.director }} ${{ inputs.video_sha256 }}
 
@@ -49,7 +49,8 @@ concurrency:
 
 jobs:
   decide:
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    # Owner accounts: the repository owner and the owner's personal account (a write collaborator).
+    if: github.ref == 'refs/heads/main' && (github.actor == github.repository_owner || github.actor == 'Majenayush')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
