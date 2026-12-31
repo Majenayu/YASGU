@@ -171,6 +171,17 @@ class Cloudflare(Provider):
 PROVIDERS = {"groq": Groq, "gemini": Gemini, "openrouter": OpenRouter, "cloudflare": Cloudflare}
 
 
+def ask(router, method, *args, **kwargs):
+    """Call router.<method>; when every provider failed, report the agent as unavailable instead of stopping the job."""
+    from pipeline.brains.core import NeedsAttention
+    if router is None:
+        raise AgentError("unavailable", "no LLM router")
+    try:
+        return getattr(router, method)(*args, **kwargs)
+    except NeedsAttention as e:
+        raise AgentError("unavailable", f"no LLM provider answered ({str(e)[:160]})")
+
+
 def parse_json(text):
     """JSON object from a model reply: strips ``` fences and text around the outermost object."""
     t = str(text or "").strip()
