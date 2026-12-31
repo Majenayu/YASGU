@@ -63,7 +63,7 @@ def test_storyboard_is_versioned_valid_and_stable(sb):
 
 
 def test_unsupported_version_and_music_are_rejected(sb):
-    bad = copy.deepcopy(sb); bad["version"] = 2
+    bad = copy.deepcopy(sb); bad["version"] = 3  # 1 and 2 are supported (plan.md T-02)
     with pytest.raises(sbm.StoryboardError):
         sbm.validate(bad)
     bad = copy.deepcopy(sb); bad["music"] = {"file": "x.mp3"}

@@ -15,7 +15,7 @@ if (!boardPath || !outPath || !ffmpeg) {
   process.exit(2);
 }
 const board = JSON.parse(fs.readFileSync(boardPath, 'utf8'));
-if (board.version !== 1) { console.error(`unsupported storyboard version ${board.version}`); process.exit(2); }
+if (board.version !== 1 && board.version !== 2) { console.error(`unsupported storyboard version ${board.version}`); process.exit(2); }
 const { width: W, height: H, fps } = board.canvas;
 const total = Math.round(board.duration * fps);
 const canvas = createCanvas(W, H);
