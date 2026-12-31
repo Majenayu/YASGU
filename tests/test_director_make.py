@@ -24,7 +24,7 @@ def env(**kw):
 
 
 def test_make_builds_a_job_and_publish_writes_a_public_safe_manifest(paths, directors):
-    r = dm.make(env(), tts=fake_tts)
+    r = dm.make(env(), maker=dm.story_maker, tts=fake_tts)
     assert r["status"] == "ready" and sorted(r["ready"]) == sorted(DIRS)
     s = dm.publish("web1", "Majenayu/YASGU", create_releases=False)
     assert s["published"] and s["status"] == "ready"
@@ -37,7 +37,7 @@ def test_make_builds_a_job_and_publish_writes_a_public_safe_manifest(paths, dire
 
 
 def test_make_resumes_a_finished_job(paths, directors):
-    dm.make(env(), tts=fake_tts)
+    dm.make(env(), maker=dm.story_maker, tts=fake_tts)
     calls = []
     assert dm.make(env(), maker=lambda *a, **k: calls.append(1))["status"] == "ready" and not calls
 
@@ -45,7 +45,7 @@ def test_make_resumes_a_finished_job(paths, directors):
 def test_failed_renders_end_as_needs_attention_and_publish_nothing(paths, directors):
     directors["stickman"].render_job = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("renderer crashed"))
     directors["realistic_footage"].render_job = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no footage"))
-    r = dm.make(env(), tts=fake_tts)
+    r = dm.make(env(), maker=dm.story_maker, tts=fake_tts)
     assert r["status"] == "needs_attention" and "renderer crashed" in r["reason"]
     s = dm.publish("web1", "Majenayu/YASGU", create_releases=False)
     assert s["published"] == [] and not remote.load_manifest()["entries"]
@@ -54,7 +54,7 @@ def test_failed_renders_end_as_needs_attention_and_publish_nothing(paths, direct
 
 def test_kill_switch_is_needs_attention_not_a_crash(paths, directors):
     budget.set_kill(True)
-    r = dm.make(env(), tts=fake_tts)
+    r = dm.make(env(), maker=dm.story_maker, tts=fake_tts)
     assert r["status"] == "needs_attention" and "KillSwitchOn" in r["reason"]
     budget.set_kill(False)
 
