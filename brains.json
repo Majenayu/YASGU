@@ -1,0 +1,12 @@
+{
+  "limits": {"job_minutes": 45, "llm_calls_per_job": 60, "critic_reroutes_per_brain": 2},
+  "slots": {
+    "strategist.candidates": {"required": true, "mode": "collect", "agents": ["wikipedia_feed", "hackernews", "llm_brainstorm", "own_analytics"]},
+    "strategist.select": {"required": true, "agents": ["llm_editor", "rubric_scorer", "topic_bank"]},
+    "writer.draft": {"required": true, "agents": ["llm_scriptwriter"]},
+    "voice.synthesis": {"required": true, "agents": ["edge_tts", "kokoro", "indic_parler"]},
+    "voice.alignment": {"required": true, "agents": ["engine_native", "faster_whisper"]},
+    "thumbnail.concept": {"required": false, "agents": ["llm_concept", "rule_concept"]}
+  },
+  "models": {}
+}
