@@ -137,6 +137,12 @@ def publish(job_id, repo, create_releases=True, manifest_path=None, status_path=
                 e[k] = result["extras"][k]
     if entries:
         director_publish.publish_entries(entries, repo, create_releases, manifest_path=manifest_path, job_id=job_id)
+        try:  # clips used today count against the 14-day reuse rule (plan.md 6.5)
+            from pipeline.directors import footage_providers
+            for e in entries:
+                footage_providers.record_use(previews.get_job(job_id)["renders"][e["director"]].get("sources") or [])
+        except (KeyError, OSError, ValueError):
+            pass
         topic = (result["extras"].get("brief") or {}).get("topic")
         if topic:  # topics are burnt only when published, so rejected jobs do not use them up (plan.md 6.1)
             from pipeline.brains import strategist

@@ -184,7 +184,7 @@ def test_render_reads_previous_sources_from_the_job_bundle(sb, tmp_path, monkeyp
     (jd / "footage_sources.json").write_text(json.dumps([{"scene": "s1", "title": "x"}]), encoding="utf-8")
     seen = {}
 
-    def fake_select(sb_, cache, search=None, fetch=None, previous=None, lookup=None):
+    def fake_select(sb_, cache, search=None, fetch=None, previous=None, lookup=None, **kw):
         seen["previous"] = previous
         raise realistic.MissingFootageError([{"scene": "s1", "queries": ["brain"], "reason": "search_unavailable"}])
     monkeypatch.setattr(realistic, "select_footage", fake_select)

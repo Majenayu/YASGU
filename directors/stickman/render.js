@@ -61,13 +61,17 @@ async function main() {
     }
     return;
   }
+  // --range a,b renders only [a, b) seconds (used for a stickman card inside the realistic director)
+  const rangeIdx = rest.indexOf('--range');
+  const [r0, r1] = rangeIdx >= 0 ? rest[rangeIdx + 1].split(',').map(Number) : [0, board.duration];
+  const first = Math.round(r0 * fps), last = Math.min(total, Math.round(r1 * fps));
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   const ff = spawn(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`,
     '-r', String(fps), '-i', '-', '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p', outPath],
     { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((res, rej) => { ff.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg exited ${c}`)))); ff.on('error', rej); });
   ff.stdin.on('error', () => {});
-  for (let i = 0; i < total; i++) {
+  for (let i = first; i < last; i++) {
     drawFrame(i / fps);
     const ok = ff.stdin.write(canvas.data());
     if (!ok) await new Promise((r) => ff.stdin.once('drain', r));

@@ -68,8 +68,12 @@ def _pace():
 
 
 def license_ok(name, creator, license_url, page_url):
-    """True for public domain / CC0 or CC BY with creator, page and a creativecommons.org licence URL."""
+    """True for public domain / CC0, CC BY with creator, page and a creativecommons.org licence URL, or an explicitly
+    allowlisted provider licence (footage_providers.LICENSES) with its exact licence URL, a creator and an https page."""
+    from pipeline.directors.footage_providers import LICENSES
     n = (name or "").strip()
+    if n in LICENSES:
+        return license_url == LICENSES[n] and bool(creator) and str(page_url or "").startswith("https://")
     if n.casefold() in PUBLIC_DOMAIN:
         return True
     if BY_RE.fullmatch(n) and creator and page_url:
@@ -156,9 +160,15 @@ def _parse(r):
     return out
 
 
+def _host_ok(c):
+    from pipeline.directors.footage_providers import HOSTS
+    host = urllib.parse.urlparse(c.get("url", "")).hostname
+    return host == "upload.wikimedia.org" if c.get("provider", "commons") == "commons" else host in HOSTS.get(c["provider"], ())
+
+
 def usable(c):
     return (str(c.get("mime", "")).startswith("video/") and not c.get("restrictions")
-            and urllib.parse.urlparse(c.get("url", "")).hostname == "upload.wikimedia.org"
+            and _host_ok(c)
             and c.get("height", 0) >= MIN_HEIGHT and 0 < c.get("size", 0) <= MAX_BYTES
             and license_ok(c.get("license"), c.get("creator"), c.get("license_url"), c.get("page_url")))
 
@@ -173,16 +183,19 @@ def rank(c, hits):
     return (-hits, 0 if portrait or c["height"] >= 2160 else 1, c["size"])
 
 
-def pick(candidates, keywords, used_ids, used_urls, exclude=()):
-    """Best unused, licensed candidate whose title matches at least one scene keyword."""
+def pick(candidates, keywords, used_ids, used_urls, exclude=(), require_hits=True, recent=None):
+    """Best unused, licensed candidate whose title matches at least one scene keyword (curator rank: keyword hits,
+    portrait or 4K, smaller file; clips used in the last 14 days are skipped via `recent`)."""
     pool = []
     for c in candidates:
         if not usable(c) or c["page_id"] in used_ids or c["url"] in used_urls:
             continue
+        if recent is not None and recent(c):
+            continue
         if any(re.search(rf"\b{re.escape(x)}\b", c.get("title", ""), re.I) for x in exclude):
             continue
         hits = keyword_hits(c, keywords)
-        if hits:
+        if hits or not require_hits:
             pool.append((rank(c, hits), c, hits))
     pool.sort(key=lambda x: (x[0], x[1]["title"]))
     return (pool[0][1], pool[0][2]) if pool else (None, 0)
@@ -221,7 +234,7 @@ def _previous_pick(scene, previous, lookup, fetch, cache_dir, used_ids, used_url
         return None
     if not c or not usable(c) or c["url"] != rec.get("file_url") or c["page_id"] in used_ids or c["url"] in used_urls:
         return None
-    path = fetch(c["url"], cache_dir / f"{c['page_id']}{pathlib.Path(urllib.parse.urlparse(c['url']).path).suffix or '.webm'}")
+    path = fetch(c["url"], cache_dir / f"{str(c['page_id']).replace(':', '_')}{pathlib.Path(urllib.parse.urlparse(c['url']).path).suffix or '.webm'}")
     digest = sb_mod.sha256_file(path)
     if digest != rec["sha256"] or digest in used_hashes:
         return None
@@ -231,7 +244,15 @@ def _previous_pick(scene, previous, lookup, fetch, cache_dir, used_ids, used_url
     return (c, int(rec.get("keyword_hits") or 1), path, digest)
 
 
-def select_footage(sb, cache_dir, search=search_commons, fetch=download, previous=None, lookup=lookup_title):
+JOKERS = ("nature", "city", "sky", "water")
+
+
+def clip_key(c):
+    return f"{c.get('provider', 'commons')}:{c['page_id']}"
+
+
+def select_footage(sb, cache_dir, search=search_commons, fetch=download, previous=None, lookup=lookup_title, missing_out=None,
+                   recent=None, broaden=False):
     """Pick one clip per scene. Returns a list of selections or raises MissingFootageError.
 
     previous: {scene_id: source record} from the last render of this job. Used only when the search gives no licensed
@@ -254,11 +275,25 @@ def select_footage(sb, cache_dir, search=search_commons, fetch=download, previou
                     seen.add(c["page_id"])
                     candidates.append({**c, "query": q})
         picked = None
+        passes = [(candidates, True)]
         while True:
-            c, hits = pick(candidates, plan["keywords"], used_ids, used_urls, plan.get("exclude", ()))
+            c, hits = pick(candidates, plan["keywords"], used_ids, used_urls, plan.get("exclude", ()), recent=recent)
+            if c is None and broaden and len(passes) == 1:
+                # broader pass: the scene keywords themselves, then generic joker queries (any licensed clip)
+                extra, seen2 = [], {x["page_id"] for x in candidates}
+                for q in list(plan.get("keywords", [])) + [j for j in JOKERS if j not in plan["queries"]]:
+                    try:
+                        found = search(q)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    extra += [{**x, "query": q} for x in found if x["page_id"] not in seen2]
+                    seen2 |= {x["page_id"] for x in found}
+                candidates = candidates + extra
+                passes.append((extra, False))
+                c, hits = pick(candidates, plan["keywords"], used_ids, used_urls, plan.get("exclude", ()), require_hits=False, recent=recent)
             if c is None:
                 break
-            path = fetch(c["url"], cache_dir / f"{c['page_id']}{pathlib.Path(urllib.parse.urlparse(c['url']).path).suffix or '.webm'}")
+            path = fetch(c["url"], cache_dir / f"{str(c['page_id']).replace(':', '_')}{pathlib.Path(urllib.parse.urlparse(c['url']).path).suffix or '.webm'}")
             digest = sb_mod.sha256_file(path)
             used_ids.add(c["page_id"]); used_urls.add(c["url"])
             if digest in used_hashes:
@@ -273,8 +308,10 @@ def select_footage(sb, cache_dir, search=search_commons, fetch=download, previou
             missing.append({"scene": scene["id"], "queries": plan["queries"], "reason": reason})
         else:
             chosen.append((scene, *picked))
-    if missing:
+    if missing and missing_out is None:
         raise MissingFootageError(missing)
+    if missing_out is not None:
+        missing_out.extend(missing)
     return chosen
 
 
@@ -283,15 +320,97 @@ def _probe(path):
     return p
 
 
+GRADE = "eq=contrast=1.05:saturation=1.08:brightness=0.01"  # one consistent grade for every clip (plan 6.5)
+XFADE = 0.25  # seconds of cross-dissolve between scenes
+
+
 def _cut(src, start, length, out):
     vf = ("scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,"
-          "setsar=1,fps=30,format=yuv420p")
+          f"setsar=1,fps=30,{GRADE},format=yuv420p")
     render._run([config.ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-y", "-stream_loop", "-1",
                  "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{length:.3f}", "-an", "-vf", vf,
                  "-c:v", "libx264", "-preset", "medium", "-crf", "17", str(out)], timeout=900)
 
 
-def render_video(sb, job_dir, out_path, cache_dir=None, search=search_commons, fetch=download, lookup=lookup_title):
+def visuals_config():
+    try:
+        from pipeline.brains import config as bcfg
+        return bcfg.load().get("visuals") or {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def default_search(vcfg=None):
+    """Commons first, then Pixabay and Pexels when their keys exist (plan 6.5 order). Results are concatenated."""
+    from pipeline.directors import footage_providers as fp
+    vcfg = vcfg or {}
+    providers = vcfg.get("providers") or ["commons", "pixabay", "pexels"]
+
+    def search(q):
+        out, errors = [], []
+        for p in providers:
+            try:
+                if p == "commons":
+                    out += [{**c, "provider": "commons"} for c in search_commons(q)]
+                elif p == "pixabay":
+                    out += fp.pixabay_search(q)
+                elif p == "pexels":
+                    out += fp.pexels_search(q, enabled=bool(vcfg.get("pexels_license_verified")))
+            except Exception as e:  # noqa: BLE001 - one provider down must not hide the others
+                errors.append(e)
+        if not out and errors:
+            raise errors[0]
+        return out
+    return search
+
+
+def _join(parts, lengths, out, xfade=XFADE):
+    """Cross-dissolve the scene parts; each part (except the last) was cut `xfade` longer, so total length is unchanged.
+    Falls back to a plain concat if ffmpeg's xfade fails."""
+    if len(parts) > 1 and xfade > 0:
+        inputs, chain, prev, offset = [], [], "[0:v]", 0.0
+        for i, p in enumerate(parts):
+            inputs += ["-i", str(p)]
+        for i in range(1, len(parts)):
+            offset += lengths[i - 1]
+            label = f"[x{i}]" if i < len(parts) - 1 else "[out]"
+            chain.append(f"{prev}[{i}:v]xfade=transition=fade:duration={xfade}:offset={offset:.3f}{label}")
+            prev = label
+        try:
+            render._run([config.ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-y", *inputs, "-filter_complex", ";".join(chain),
+                         "-map", "[out]", "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", str(out)], timeout=900)
+            return "xfade"
+        except Exception as e:  # noqa: BLE001
+            runlog.log("footage_xfade_failed", error=str(e)[:160])
+    listing = pathlib.Path(out).with_name("concat.txt")
+    listing.write_text("".join(f"file '{pathlib.Path(p).resolve().as_posix()}'\n" for p in parts), encoding="utf-8")
+    render._run([config.ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0",
+                 "-i", str(listing.resolve()), "-c", "copy", str(pathlib.Path(out).resolve())], timeout=600)
+    return "concat"
+
+
+CARD_RECORD = {"source": "original_motion_graphic", "title": "Original motion graphic by YASGU Studio", "creator": "YASGU Studio",
+               "license": "Original work (YASGU)", "license_url": "https://github.com/Majenayu/YASGU",
+               "page_url": "https://github.com/Majenayu/YASGU"}
+
+
+def scene_card(sb, scene, job_dir, out):
+    """A stickman card for one scene (same storyboard, rendered with the Node renderer for the scene's time range)."""
+    from pipeline.directors import stickman
+    stickman.check_ready()
+    board = pathlib.Path(job_dir) / "storyboard_card.json"
+    timeline.save_storyboard(sb, board)
+    render._run([stickman.node_bin(), str(stickman.NODE_DIR / "render.js"), str(board), str(out), config.ffmpeg_bin(),
+                 "--range", f"{scene['start']},{scene['end']}"], timeout=900)
+    return out
+
+
+def render_video(sb, job_dir, out_path, cache_dir=None, search=None, fetch=download, lookup=lookup_title, allow_card=None,
+                 history=None):
+    from pipeline.directors import footage_providers as fp
+    vcfg = visuals_config()
+    search = search or default_search(vcfg)
+    allow_card = vcfg.get("scene_card", True) if allow_card is None else allow_card
     job_dir = pathlib.Path(job_dir)
     work = job_dir / "realistic_footage"
     work.mkdir(parents=True, exist_ok=True)
@@ -303,37 +422,56 @@ def render_video(sb, job_dir, out_path, cache_dir=None, search=search_commons, f
             previous = {r["scene"]: r for r in json.loads(prev_file.read_text(encoding="utf-8")) if r.get("scene")}
         except (ValueError, TypeError, KeyError):
             previous = None
-    chosen = select_footage(sb, cache, search=search, fetch=fetch, previous=previous, lookup=lookup)
-    records, parts = [], []
-    for scene, c, hits, path, digest in chosen:
+    missing = [] if allow_card else None
+    recent = (lambda c: bool(fp.recently_used(clip_key(c), path=history))) if vcfg.get("avoid_recent", True) else None
+    chosen = select_footage(sb, cache, search=search, fetch=fetch, previous=previous, lookup=lookup, missing_out=missing,
+                            recent=recent, broaden=True)
+    by_scene = {scene["id"]: (scene, c, hits, path, digest) for scene, c, hits, path, digest in chosen}
+    records, parts, lengths = [], [], []
+    n_scenes = len(sb["scenes"])
+    for idx, scene in enumerate(sb["scenes"]):
         length = scene["end"] - scene["start"]
+        cut_len = length + (XFADE if idx < n_scenes - 1 else 0.0)
+        part = work / f"scene_{scene['id']}.mp4"
+        if scene["id"] not in by_scene:
+            try:
+                card = scene_card(sb, scene, job_dir, work / f"card_{scene['id']}.mp4")
+            except Exception as e:  # noqa: BLE001 - no renderer: the old explicit error
+                raise MissingFootageError([m for m in (missing or []) if m["scene"] == scene["id"]] or
+                                          [{"scene": scene["id"], "queries": scene["footage"]["queries"]}]) from e
+            _cut(card, 0.0, cut_len, part)
+            parts.append(part)
+            lengths.append(length)
+            records.append({"scene": scene["id"], **CARD_RECORD, "used_seconds": round(length, 2), "crop": "original 1080x1920"})
+            continue
+        scene, c, hits, path, digest = by_scene[scene["id"]]
         dur = render.duration(path)
         if dur < MIN_CLIP_SECONDS:
             raise MissingFootageError([{"scene": scene["id"], "queries": scene["footage"]["queries"]}])
         start = scene["footage"].get("start")
         start = dur * 0.15 if start is None else float(start)
-        start = min(max(0.0, start), max(0.0, dur - length - 0.1))
-        part = work / f"scene_{scene['id']}.mp4"
-        _cut(path, start, length, part)
+        start = min(max(0.0, start), max(0.0, dur - cut_len - 0.1))
+        _cut(path, start, cut_len, part)
         parts.append(part)
-        records.append({"scene": scene["id"], "source": "wikimedia_commons", "title": c["title"], "page_url": c["page_url"],
+        lengths.append(length)
+        provider = c.get("provider", "commons")
+        records.append({"scene": scene["id"], "source": {"commons": "wikimedia_commons"}.get(provider, provider), "clip_key": clip_key(c),
+                        "title": c["title"], "page_url": c["page_url"],
                         "file_url": c["url"], "creator": c["creator"], "license": c["license"], "license_url": c["license_url"],
                         "sha256": digest, "width": c["width"], "height": c["height"], "clip_seconds": round(dur, 2),
                         "used_start": round(start, 2), "used_seconds": round(length, 2), "looped": dur < length + 0.1,
                         "query": c["query"], "keyword_hits": hits, "crop": "center cover to 1080x1920",
                         "reused_from_previous": bool(c.get("reused_from_previous"))})
-    listing = work / "concat.txt"
-    listing.write_text("".join(f"file '{p.name}'\n" for p in parts), encoding="utf-8")
     silent = work / "silent.mp4"
-    render._run([config.ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0",
-                 "-i", str(listing.resolve()), "-c", "copy", str(silent.resolve())], timeout=600)
+    joined = _join(parts, lengths, silent)
     ass = timeline.write_caption_files(sb, job_dir)
     timeline.compose(silent, job_dir / sb["narration"]["audio_file"], ass, out_path, sb["duration"])
     (job_dir / "footage_sources.json").write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
     credits = [f"Scene {r['scene']}: \"{r['title']}\" by {r['creator'] or 'public domain'}, {r['license']}. {r['page_url']}" for r in records]
     (job_dir / "credits.txt").write_text("\n".join(credits) + "\n", encoding="utf-8")
+    cards = sum(1 for r in records if r["source"] == "original_motion_graphic")
     return {"director": NAME, "video_path": str(out_path), "sources": records,
-            "notes": "Rights-cleared Wikimedia Commons footage, no music."}
+            "notes": f"Rights-cleared footage ({joined}), no music" + (f"; {cards} scene card(s) of original animation" if cards else "") + "."}
 
 
 render_job = render_video
