@@ -21,6 +21,8 @@ const total = Math.round(board.duration * fps);
 const canvas = createCanvas(W, H);
 const ctx = canvas.getContext('2d');
 
+const warned = new Set();
+
 function sceneFor(T) {
   for (const sc of board.scenes) if (T >= sc.start && T < sc.end) return sc;
   return board.scenes[board.scenes.length - 1];
@@ -28,8 +30,9 @@ function sceneFor(T) {
 
 function drawFrame(T) {
   const sc = sceneFor(T);
-  const fn = scenes[sc.stickman.template];
-  if (!fn) throw new Error(`No stickman template named ${sc.stickman.template}`);
+  // An unknown template falls back to `reaction` so a bad Planner output never kills a job (plan.md 6.5).
+  const fn = scenes[sc.stickman.template] || scenes.reaction;
+  if (!scenes[sc.stickman.template] && !warned.has(sc.stickman.template)) { warned.add(sc.stickman.template); console.error(`unknown template ${sc.stickman.template}; using reaction`); }
   const cues = Object.fromEntries(sc.stickman.cues.map((c) => [c.id, c.t]));
   const S = {
     ctx, W, H, T, t: T - sc.start, start: sc.start, scene: sc,

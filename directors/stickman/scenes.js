@@ -321,5 +321,7 @@ function start(S) {
   drawBram(ctx, b, THEME);
 }
 
-module.exports = { hook, task, scroll, loop, start, THEME };
+// Generic templates for any topic (T-07, T-14). The five story templates above stay for old jobs (I6).
+const generic = require('./generic');
+module.exports = { hook, task, scroll, loop, start, THEME, ...Object.fromEntries(Object.entries(generic).filter(([k]) => typeof generic[k] === 'function')) };
 

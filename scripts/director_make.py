@@ -63,13 +63,13 @@ def read_inputs(env=os.environ):
 
 
 def default_maker(inputs, **kw):
-    """Build the job. Uses the brains orchestrator when it is available, else the built-in story (T-04 skeleton)."""
-    try:
-        from pipeline.brains import orchestrator
-    except ImportError:
-        orchestrator = None
-    if orchestrator is not None and hasattr(orchestrator, "make_job"):
-        return orchestrator.make_job(inputs, **kw)
+    """Build the job with the brains orchestrator (Strategist -> Writer -> Planner -> ... -> directors)."""
+    from pipeline.brains import orchestrator
+    return orchestrator.make_job(inputs, **kw)
+
+
+def story_maker(inputs, **kw):
+    """Built-in story only (the T-04 skeleton), kept for tests and as a manual fallback."""
     from pipeline.directors import stories
     story = dict(stories.STORIES[previews.DEFAULT_STORY])
     return {"job": previews.create_job_from_story(story, inputs["directors"], job_id=inputs["job_id"], **kw),
@@ -137,6 +137,10 @@ def publish(job_id, repo, create_releases=True, manifest_path=None, status_path=
                 e[k] = result["extras"][k]
     if entries:
         director_publish.publish_entries(entries, repo, create_releases, manifest_path=manifest_path, job_id=job_id)
+        topic = (result["extras"].get("brief") or {}).get("topic")
+        if topic:  # topics are burnt only when published, so rejected jobs do not use them up (plan.md 6.1)
+            from pipeline.brains import strategist
+            strategist.mark_used(topic)
     status = {"job_id": job_id, "status": result["status"], "reason": result.get("reason"),
               "published": [e["director"] for e in entries], "at": _now()}
     write_status(status, status_path)
