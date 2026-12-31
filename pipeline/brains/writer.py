@@ -125,13 +125,20 @@ def fit(script, target_seconds, wps):
             "est_seconds": round(words / wps, 1)}
 
 
-def llm_scriptwriter_agent(router, brief, hook):
+def _examples(lines, what):
+    """Few-shot block from the Memory brain's exemplar_picker (empty until the channel has rewarded videos)."""
+    lines = [str(x)[:160] for x in lines or [] if x][:5]
+    return (f"{what} that worked well on this channel (match their energy, do not copy them):\n" + "\n".join(f"- {x}" for x in lines) + "\n") if lines else ""
+
+
+def llm_scriptwriter_agent(router, brief, hook, exemplars=None):
     def fn(ctx, data, feedback):
         facts = "\n".join(f"[{i}] {f['claim']}" for i, f in enumerate(brief["facts"]))
         res = ask(router, "complete", ctx, "writer", "draft", "creative", [
             {"role": "system", "content": "You write 30 second Short scripts that sound like a person telling a friend something fascinating. "
              "Use only the numbered facts. Spell numbers out. No symbols, no emoji. Answer in JSON."},
             {"role": "user", "content": f"Topic: {brief['topic']}\nAngle: {brief['angle']}\nOpening line: {hook}\nFacts:\n{facts}\n"
+             + _examples(exemplars, "Opening lines") +
              "JSON: {\"title_working\": str, \"beats\": [{\"id\": \"b1\", \"role\": hook|setup|reveal|payoff|cta, \"text\": str, "
              "\"claims\": [{\"text\": str, \"fact_index\": int}], \"emotion\": curious|surprised|calm|warm|urgent, "
              "\"pace\": slow|normal|fast, \"pause_after_ms\": int}]}"}],
@@ -143,8 +150,11 @@ def llm_scriptwriter_agent(router, brief, hook):
 def build(ctx, inputs, router=None):
     brief = inputs["brief"]
     lang = brief.get("language", "en")
-    hook = run_slot(ctx, "writer", Slot("hooks", [_llm_hook_agent(router, brief)], required=False), brief) or brief["hooks"][0]
-    draft = run_slot(ctx, "writer", Slot("draft", [llm_scriptwriter_agent(router, brief, hook),
+    style, exemplars = inputs.get("hook_style"), inputs.get("exemplars") or []
+    from pipeline.brains import memory
+    hook = (run_slot(ctx, "writer", Slot("hooks", [_llm_hook_agent(router, brief, style, exemplars)], required=False), brief)
+            or (memory.pick_hook(brief["hooks"], style) if style else brief["hooks"][0]))
+    draft = run_slot(ctx, "writer", Slot("draft", [llm_scriptwriter_agent(router, brief, hook, exemplars),
                                                    Agent("fact_scriptwriter", lambda c, d, f: fact_scriptwriter(brief, hook), provider="local")],
                                          validator=lambda s: "; ".join(claim_map_problems(s, brief)) or None), brief)
     run_slot(ctx, "writer", Slot("fact_judge", [_fact_judge_agent(router, brief)], required=False), draft)
@@ -162,11 +172,12 @@ def build(ctx, inputs, router=None):
     return out
 
 
-def _llm_hook_agent(router, brief):
+def _llm_hook_agent(router, brief, style=None, exemplars=None):
     def fn(ctx, data, feedback):
         res = ask(router, "complete", ctx, "writer", "hooks", "creative", [
             {"role": "user", "content": f"Write 6 opening lines (12 words or less, a concrete image or a question the viewer cares about, "
              f"never 'Did you know', never 'In today's video') for a Short about: {brief['topic']}. Angle: {brief['angle']}. "
+             + (f"Style: {style}. " if style else "") + _examples(exemplars, "Opening lines") +
              "JSON: {\"hooks\": [str], \"best\": index}"}],
             validator=lambda o: None if isinstance(o.get("hooks"), list) and isinstance(o.get("best"), int) and 0 <= o["best"] < len(o["hooks"]) else "need hooks and best index")
         hook = str(res["hooks"][res["best"]])

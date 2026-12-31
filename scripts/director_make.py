@@ -152,7 +152,7 @@ def make(env=None, maker=None, **kw):
     return result
 
 
-SAFE_EXTRAS = ("mode", "parent_job_id", "brief", "trace_summary")  # thumbnails and qa: per director, in build_entries
+SAFE_EXTRAS = ("mode", "parent_job_id", "brief", "trace_summary", "styles")  # thumbnails and qa: per director, in build_entries
 
 
 def publish(job_id, repo, create_releases=True, manifest_path=None, status_path=None):

@@ -28,6 +28,11 @@ def _notify(entry):
         notify.upload_outcome(entry)
     except Exception:  # noqa: BLE001
         pass
+    try:  # Memory brain stats_collector: remember the styles of every uploaded video (committed with data/)
+        from pipeline.brains import memory
+        memory.record_upload(entry)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def fetch_thumbnail(job, director, tag, folder, download=None):

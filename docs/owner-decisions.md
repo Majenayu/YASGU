@@ -47,3 +47,4 @@ Also chosen while building:
   or Commons is down. Weekly housekeeping (`housekeeping.yml`) is a **dry run** until the owner sets repository
   variable `HOUSEKEEPING_APPLY=true` (or dispatches it with apply). It only deletes DRAFT releases of rejected or
   superseded previews and bundles of finished jobs older than 14 days, cache older than 7 days and logs older than 30.
+- Memory (T-22): `data/memory/videos.json` records each uploaded video's style choices (hook, title, thumbnail layout) and its views at 48 h and 7 d (from `sync-views`). The style bandit explores at random (epsilon 0.2 after that) until 20 videos have views; the top 5 hooks and titles are shown to the Writer and Packaging prompts as examples. YouTube Analytics retention is not used (it needs extra OAuth scopes).

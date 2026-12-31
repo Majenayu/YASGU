@@ -63,13 +63,16 @@ def with_suffix(title, suffix=True):
     return f"{title} #Shorts"[:100] if suffix else title[:100]
 
 
-def _titlesmith(router, brief, script, max_chars, banned):
+def _titlesmith(router, brief, script, max_chars, banned, style=None, exemplars=None):
     def fn(ctx, data, feedback):
+        examples = [str(x)[:100] for x in exemplars or [] if x][:5]
         res = ask(router, "complete", ctx, "packaging", "titles", "creative", [
             {"role": "system", "content": f"You write YouTube Shorts titles: at most {max_chars} characters, concrete words first, a curiosity "
              "gap that the video answers, no false claims, no all-caps words, no emoji, no clickbait phrases. Answer in JSON."},
             {"role": "user", "content": f"Topic: {brief['topic']}\nAngle: {brief['angle']}\nScript: "
-             f"{' '.join(b['text'] for b in script['beats'])[:1200]}\n" + (f"Fix this: {feedback}\n" if feedback else "") +
+             f"{' '.join(b['text'] for b in script['beats'])[:1200]}\n" + (f"Style: {style}.\n" if style else "")
+             + ("Titles that worked on this channel (do not copy):\n" + "\n".join(f"- {x}" for x in examples) + "\n" if examples else "")
+             + (f"Fix this: {feedback}\n" if feedback else "") +
              "JSON: {\"titles\": [5 strings]}"}],
             validator=lambda o: None if isinstance(o.get("titles"), list) and o["titles"] else "titles missing")
         good = [_clean(t) for t in res["titles"] if not title_problems(_clean(t), max_chars, banned)]
@@ -141,14 +144,14 @@ def compliance(pack, script, language="en"):
     return problems
 
 
-def build(ctx, brief, script, cfg=None, router=None, thumbnail_text=None, niche=None):
+def build(ctx, brief, script, cfg=None, router=None, thumbnail_text=None, niche=None, style=None, exemplars=None):
     pcfg = (cfg or {}).get("packaging") or {}
     max_chars = int(pcfg.get("max_title_chars", 60))
     suffix = bool(pcfg.get("shorts_suffix", True))
     niche = niche or brief.get("niche") or "facts"
     language = script.get("language", "en")
     banned = [thumbnail_text] if thumbnail_text else []
-    candidates = run_slot(ctx, "packaging", Slot("titles", [_titlesmith(router, brief, script, max_chars, banned)], required=False), brief)
+    candidates = run_slot(ctx, "packaging", Slot("titles", [_titlesmith(router, brief, script, max_chars, banned, style, exemplars)], required=False), brief)
     template = template_title(brief["topic"], max_chars)
     candidates = list(dict.fromkeys((candidates or []) + [template]))
     chosen = template
@@ -189,7 +192,7 @@ def meta(pack):
     return {k: pack[k] for k in META_KEYS}
 
 
-def after_render(ctx, job, brief=None, script=None, story=None, cfg=None, router=None, **_):
+def after_render(ctx, job, brief=None, script=None, story=None, cfg=None, router=None, styles=None, title_exemplars=None, **_):
     thumbs = {}
     try:
         from pipeline.brains import thumbnail
@@ -197,6 +200,6 @@ def after_render(ctx, job, brief=None, script=None, story=None, cfg=None, router
     except (ImportError, OSError):
         pass
     text = next((a["concept"]["overlay_text"] for a in thumbs.values()), None)
-    pack = build(ctx, brief, script, cfg=cfg, router=router, thumbnail_text=text)
+    pack = build(ctx, brief, script, cfg=cfg, router=router, thumbnail_text=text, style=(styles or {}).get("title"), exemplars=title_exemplars)
     ctx.write_json(ctx.artifact_path("packaging"), pack)
     return {"title": pack["title"]}

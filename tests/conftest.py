@@ -24,4 +24,6 @@ def isolated_yasgu_data(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "LOGS_DIR", tmp_path / "logs")
     monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path / "output")
     monkeypatch.setattr(topic_rules, "USED", tmp_path / "used_topics.json")
+    from pipeline.brains import memory
+    monkeypatch.setattr(memory, "FILE", tmp_path / "memory" / "videos.json")
     return tmp_path
