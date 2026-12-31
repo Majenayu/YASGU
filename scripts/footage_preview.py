@@ -75,7 +75,7 @@ def main(folder, models, *, shots=SHOTS, hosts=(BASE,MIRROR), title="One Sun. Tw
     (folder/"cuts.txt").write_text("\n".join(parts))
     (folder/"captions.srt").write_text("\n".join(subs))
     heading=f"drawtext=text='{title}':fontsize=60:fontcolor=white:x=(w-tw)/2:y=430"
-    credits=f"drawtext=text='{credit_label}':fontsize=32:fontcolor=white:x=(w-tw)/2:y=1350"
+    credits=f"drawtext=text='{credit_label}':fontsize=32:fontcolor=white:x=(w-tw)/2:y=1780"
     filters=heading+","+credits+",subtitles=captions.srt:force_style='FontName=DejaVu Sans,FontSize=12,MarginV=42,Outline=1'"
     subprocess.run(["ffmpeg","-v","error","-y","-f","concat","-safe","1","-i","cuts.txt","-vf",filters,
         "-af","highpass=f=65,loudnorm=I=-16:TP=-2:LRA=8","-c:v","libx264","-preset","veryfast","-c:a","aac",
