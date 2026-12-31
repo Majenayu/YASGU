@@ -1,0 +1,18 @@
+{
+  "runs": [
+    {
+      "job_id": "20261231e97b",
+      "status": "needs_attention",
+      "reason": "Refused: The parent job has no saved strategist, writer, planner result; make a new video instead.",
+      "published": [],
+      "at": "2026-12-31T12:49:12+00:00"
+    }
+  ],
+  "last": {
+    "job_id": "20261231e97b",
+    "status": "needs_attention",
+    "reason": "Refused: The parent job has no saved strategist, writer, planner result; make a new video instead.",
+    "published": [],
+    "at": "2026-12-31T12:49:12+00:00"
+  }
+}
