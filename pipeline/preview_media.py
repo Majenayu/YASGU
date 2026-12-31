@@ -67,9 +67,10 @@ def decrypt(blob, sha256, key):
     return data
 
 
-def build(manifest, out_dir, key, fetch):
-    """Encrypt every current preview in the manifest into out_dir. fetch(entry, dest_path) downloads the video.
-    Returns {sha256: filename}. Entries already uploaded are skipped (they are public on YouTube)."""
+def build(manifest, out_dir, key, fetch, fetch_thumb=None):
+    """Encrypt every current preview in the manifest into out_dir. fetch(entry, dest_path) downloads the video;
+    fetch_thumb(entry, variant_id, dest_path) downloads a thumbnail variant (same format, keyed by the image sha256,
+    decrypted by the Pages JS as image/jpeg). Returns {sha256: filename}. Entries already uploaded are skipped."""
     out_dir = pathlib.Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     done = {}
@@ -86,4 +87,16 @@ def build(manifest, out_dir, key, fetch):
             tmp.unlink(missing_ok=True)
         (out_dir / name).write_bytes(encrypt(data, sha, key))
         done[sha] = name
+        for v in ((e.get("thumbnails") or {}).get("variants") or []) if fetch_thumb else []:
+            tsha = str(v.get("sha256", "")).lower()
+            tname = media_name(tsha)
+            ttmp = out_dir / (tname + ".jpg.part")
+            try:
+                fetch_thumb(e, v["id"], ttmp)
+                (out_dir / tname).write_bytes(encrypt(ttmp.read_bytes(), tsha, key))
+                done[tsha] = tname
+            except Exception:  # noqa: BLE001 - a missing thumbnail never blocks the video player
+                pass
+            finally:
+                ttmp.unlink(missing_ok=True)
     return done

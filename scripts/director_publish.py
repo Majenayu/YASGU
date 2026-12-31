@@ -39,13 +39,28 @@ def build_entries(job_id, repo, only=None):
         _, render, sb = pub._load(job_id, director)
         meta, credits = pub._draft(job, director, render, sb)
         tag = remote.asset_tag(job_id, director, r["sha256"])
-        entries.append({
+        entry = {
             "job_id": job_id, "director": director, "topic": job["topic"], "sha256": r["sha256"], "duration": r["duration"],
             "voice": job["voice"], "generation": r.get("generation", 1), "storyboard_hash": job["storyboard_hash"],
             "script": sb["narration"]["text"], "meta": meta, "credits": credits, "status": "awaiting_review",
             "asset_tag": tag, "asset_url": f"https://github.com/{repo}/releases/tag/{tag}", "bundle_tag": bundle_tag(job_id),
-            "published": previews._now(), "_file": str(pub._video_path(job_id, render))})
+            "published": previews._now(), "_file": str(pub._video_path(job_id, render))}
+        _attach_brains(entry, previews.job_dir(job_id), director, r["sha256"])
+        entries.append(entry)
     return entries
+
+
+def _attach_brains(entry, jdir, director, sha):
+    """Thumbnails and QA made for exactly this video (plan.md 6.6, 6.8). Public-safe parts only; the thumbnail
+    images go into the same private draft release as the video (asset thumb_<id>.jpg)."""
+    from pipeline.brains import critic, thumbnail
+    art = thumbnail.for_render(jdir, director, sha)
+    if art:
+        entry["thumbnails"] = thumbnail.public(art)
+        entry["_thumbs"] = [f"{jdir / director / v['file']}#thumb_{v['id']}.jpg" for v in art["variants"]]
+    qa = critic.for_render(jdir, director, sha)
+    if qa:
+        entry["qa"] = critic.public(qa)
 
 
 def ensure_release(tag, repo, title, notes, files):
@@ -72,9 +87,10 @@ def publish_entries(entries, repo, create_releases, manifest_path=None, job_id=N
                        [str(f) for f in bundle_files(job_id or entries[0]["job_id"])])
     for e in entries:
         f = e.pop("_file")
+        thumbs = e.pop("_thumbs", [])
         if create_releases:
             e["watch_url"] = ensure_release(e["asset_tag"], repo, f"Preview {e['job_id']} {e['director']}",
-                                            f"sha256 {e['sha256']}. Private draft for review.", [f"{f}#preview.mp4"])
+                                            f"sha256 {e['sha256']}. Private draft for review.", [f"{f}#preview.mp4", *thumbs])
         remote.publish_entry(m, e)
     remote.public_manifest_check(m)
     remote.save_manifest(m, manifest_path)

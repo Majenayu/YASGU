@@ -83,10 +83,14 @@ def _load(job_id, director):
 
 
 def _draft(job, director, render, sb, rights=None, binding=None):
-    """Metadata exactly as it would be sent to YouTube."""
+    """Metadata exactly as it would be sent to YouTube. Jobs made by the brains pipeline carry packaging.json
+    (plan.md 6.7); older jobs fall back to the template metadata."""
     script = sb["narration"]["text"]
-    meta = metadata_mod.build_metadata(job["topic"], NICHE, script, "en")
-    item = {"topic": job["topic"], "niche": NICHE, "script": script, "language": "en",
+    from pipeline.brains import packaging
+    pack = packaging.load(previews.job_dir(job["job_id"]))
+    language = (pack or {}).get("language") or "en"
+    meta = packaging.meta(pack) if pack else metadata_mod.build_metadata(job["topic"], NICHE, script, "en")
+    item = {"topic": job["topic"], "niche": NICHE, "script": script, "language": language,
             "metadata": meta, "source_credits": _credits(director, render)}
     final = metadata_mod.for_item(item)
     final["series_key"] = SERIES_KEY

@@ -36,9 +36,10 @@ def regenerate(job_id, director, sha, generation, repo, manifest_path=None, bund
     new = publish.build_entries(job_id, repo, only=[director])[0]
     new["bundle_tag"] = old["bundle_tag"]
     f = new.pop("_file")
+    thumbs = new.pop("_thumbs", [])
     if create_releases:
         new["watch_url"] = publish.ensure_release(new["asset_tag"], repo, f"Preview {job_id} {director}",
-                                                  f"sha256 {new['sha256']}. Private draft for review.", [f"{f}#preview.mp4"])
+                                                  f"sha256 {new['sha256']}. Private draft for review.", [f"{f}#preview.mp4", *thumbs])
     return remote.replace_after_regen(old, new, manifest_path)
 
 

@@ -23,3 +23,15 @@ Also chosen while building:
   and contrast rules and records `ocr: unavailable`.
 - Footage providers: Commons, then Pixabay (rules verified), then Pexels. **Pexels stays off** (`visuals.pexels_license_verified: false`) because its docs and licence page returned 403 to our checks; the owner turns it on after reading https://www.pexels.com/license/. Both need their API key secret.
 - A scene with no licensed clip becomes an original stickman card (`visuals.scene_card: true`), labelled `original_motion_graphic` in the credits.
+- Thumbnails (T-15): fonts are bundled under `assets/fonts/` with their OFL licence files (Anton for English, Noto Sans
+  Devanagari Bold for Hindi); the brand kit is `assets/brand/kit.json`. `rembg` subject cut-outs are **not** used yet
+  (model weight licences unverified); the subject is shown as a framed panel instead. Frames come from the finished
+  video, so burned-in captions can appear in the subject panel. Hindi text is drawn without complex shaping unless
+  Pillow has libraqm, so some conjuncts may look wrong; Hindi is off anyway (decision 1). YouTube may require a
+  verified channel for custom thumbnails; a refused `thumbnails.set` never fails the upload.
+- Critic (T-17): a `needs_attention` verdict is **shown on the card but does not block** the owner's Approve; the
+  owner can still watch and decide. Only realistic-footage visuals (new clip choice) and thumbnails are re-run
+  automatically (at most 2 times each); a stickman re-render would be identical, so it goes straight to the owner.
+  Loudness window for the finished video: -18 to -10 LUFS.
+- Packaging (T-16): titles at most 60 characters before the ` #Shorts` suffix; at most 3 hashtags (`#Shorts`,
+  the niche, `#awesomecontents`); the description lists the brief's sources and the disclosure line.

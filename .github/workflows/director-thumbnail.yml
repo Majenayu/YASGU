@@ -1,0 +1,71 @@
+name: Director thumbnail choice
+
+# Dispatched from the Pages director screen when the owner taps a thumbnail variant (plan.md 6.6).
+# Records the choice on the current preview only (docs/data/previews.json). Nothing is uploaded; on Approve the
+# chosen thumbnail reaches the queue item and upload.py sets it after the video (non-fatal).
+# Same owner-only, main-only guard and state group as director-review.yml.
+
+run-name: Director thumbnail ${{ inputs.job_id }} ${{ inputs.director }} ${{ inputs.variant }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      director:
+        description: "Director of the preview"
+        required: true
+        type: choice
+        options: [stickman, realistic_footage]
+      job_id:
+        description: "Preview job id"
+        required: true
+        type: string
+      video_sha256:
+        description: "SHA-256 of the preview"
+        required: true
+        type: string
+      variant:
+        description: "Thumbnail variant"
+        required: true
+        type: choice
+        options: [a, b, c]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yasgu-state
+  cancel-in-progress: false
+
+jobs:
+  choose:
+    if: github.ref == 'refs/heads/main' && (github.actor == github.repository_owner || github.actor == 'Majenayush')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      JOB_ID: ${{ inputs.job_id }}
+      DIRECTOR: ${{ inputs.director }}
+      VIDEO_SHA256: ${{ inputs.video_sha256 }}
+      VARIANT: ${{ inputs.variant }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Record the choice
+        run: python scripts/director_thumbnail.py
+      - name: Commit
+        if: always()
+        run: |
+          python scripts/check_secrets.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/previews.json
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Director thumbnail $DIRECTOR $JOB_ID: variant $VARIANT"
+          git pull --rebase origin main
+          git push origin HEAD:main

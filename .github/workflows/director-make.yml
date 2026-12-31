@@ -83,8 +83,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core espeak-ng
-      - run: pip install -r requirements.txt
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core espeak-ng tesseract-ocr
+      - run: pip install -r requirements.txt pytesseract
       - run: npm install --prefix directors/stickman --no-audit --no-fund
       - name: Optional voice fallbacks (Kokoro, faster-whisper) when enabled
         if: vars.DIRECTOR_OPTIONAL_VOICE == 'true'
