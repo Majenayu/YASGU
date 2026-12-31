@@ -104,13 +104,36 @@ def verify_video(path, duration):
     return {"width": int(v["width"]), "height": int(v["height"]), "duration": round(dur, 3)}
 
 
+STORY_KEYS = ("slug", "topic", "voice", "target_seconds", "segments")
+
+
 def create_job(story_slug=DEFAULT_STORY, directors=DEFAULT_DIRECTORS, tts=timeline.default_tts,
                cache_dir=None, search=None, fetch=None, job_id=None):
-    """Build one shared storyboard and render a preview for each selected director."""
-    from pipeline.budget import session
+    """Build a job from a built-in story (stories.STORIES)."""
     story = stories.STORIES.get(story_slug)
     if story is None:
         raise PreviewError(f"Unknown story {story_slug!r}.")
+    return create_job_from_story(story, directors, tts=tts, cache_dir=cache_dir, search=search, fetch=fetch,
+                                 job_id=job_id)
+
+
+def create_job_from_story(story, directors=DEFAULT_DIRECTORS, narration=None, job_id=None, tts=timeline.default_tts,
+                          cache_dir=None, search=None, fetch=None):
+    """Build one shared storyboard from a story dict (plan.md 2.1 contract, for example made by the Planner brain)
+    and render a preview for each selected director. narration: optional prebuilt narration from the Voice brain
+    ({"audio_file", "words", "rate", "persona", "engine"}); without it the story's voice is synthesized."""
+    from pipeline.budget import session
+    if not isinstance(story, dict) or any(k not in story for k in STORY_KEYS):
+        raise PreviewError(f"Story must have {list(STORY_KEYS)}.")
+    if not story["segments"]:
+        raise PreviewError("Story has no segments.")
+    try:
+        timeline.speech_window(story["target_seconds"])
+    except ValueError as e:
+        raise PreviewError(str(e))
+    if narration is not None:
+        story = {**story, "narration_prebuilt": narration}
+    story_slug = story["slug"]
     directors = list(directors)
     if not directors or any(d not in sb_mod.DIRECTOR_NAMES for d in directors):
         raise PreviewError(f"Directors must be chosen from {list(sb_mod.DIRECTOR_NAMES)}.")

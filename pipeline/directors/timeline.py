@@ -15,6 +15,16 @@ from pipeline.directors import storyboard as sb_mod
 WORD_RE = re.compile(r"[\w']+", re.UNICODE)
 SPEECH_END_TARGET = 19.0   # seconds; leaves about one second of tail inside the 20 second preview
 SPEECH_END_RANGE = (17.8, 19.7)
+MIN_DURATION, MAX_DURATION = 10.0, 60.0
+
+
+def speech_window(duration):
+    """Where speech must end for a video of `duration` seconds: target duration-1, range [duration-2.2, duration-0.3].
+    For 20 s this is exactly the old fixed values (19.0 within 17.8 to 19.7)."""
+    d = float(duration)
+    if not MIN_DURATION <= d <= MAX_DURATION:
+        raise ValueError(f"Duration {d}s is outside {MIN_DURATION} to {MAX_DURATION} seconds.")
+    return round(d - 1.0, 3), (round(d - 2.2, 3), round(d - 0.3, 3))
 RATE_LIMITS = (-20, 30)
 MAX_CUE_WORDS = 3
 MAX_CUE_CHARS = 18
@@ -37,8 +47,10 @@ def _fit_rate(first_end, target):
     return max(RATE_LIMITS[0], min(RATE_LIMITS[1], pct))
 
 
-def synthesize_narration(text, voice, out_path, target=SPEECH_END_TARGET, tts=default_tts):
-    """Synthesize once, then once more at a corrected rate so speech ends near `target` seconds."""
+def synthesize_narration(text, voice, out_path, target=None, tts=default_tts, duration=20.0):
+    """Synthesize once, then once more at a corrected rate so speech ends near the target for `duration`."""
+    default_target, window = speech_window(duration)
+    target = default_target if target is None else target
     words = tts(text, voice, out_path, None)
     rate_text = "+0%"
     end = words[-1]["end"]
@@ -47,9 +59,29 @@ def synthesize_narration(text, voice, out_path, target=SPEECH_END_TARGET, tts=de
         rate_text = f"{pct:+d}%"
         words = tts(text, voice, out_path, rate_text)
         end = words[-1]["end"]
-    if not SPEECH_END_RANGE[0] <= end <= SPEECH_END_RANGE[1]:
-        raise RuntimeError(f"Narration ends at {end:.2f}s, outside {SPEECH_END_RANGE}. Adjust the script.")
+    if not window[0] <= end <= window[1]:
+        raise RuntimeError(f"Narration ends at {end:.2f}s, outside {window}. Adjust the script.")
     return words, rate_text
+
+
+def _prebuilt_narration(story, job_dir, audio_name, duration):
+    """Use narration made elsewhere (the Voice brain): {"audio_file": path, "words": [...], "rate", "persona", "engine"}.
+    The audio is copied into the job folder; timings must end inside the speech window for `duration`."""
+    import shutil
+    pre = story["narration_prebuilt"]
+    src = pathlib.Path(pre["audio_file"])
+    if not src.is_file():
+        raise RuntimeError(f"Prebuilt narration audio not found: {src.name}")
+    dest = job_dir / audio_name
+    if src.resolve() != dest.resolve():
+        shutil.copyfile(src, dest)
+    words = [{"word": w["word"], "start": float(w["start"]), "end": float(w["end"])} for w in pre["words"]]
+    if not words or any(b["start"] < a["start"] for a, b in zip(words, words[1:])):
+        raise RuntimeError("Prebuilt narration word timings must be non-empty and in order.")
+    _, window = speech_window(duration)
+    if not window[0] <= words[-1]["end"] <= window[1]:
+        raise RuntimeError(f"Prebuilt narration ends at {words[-1]['end']:.2f}s, outside {window}.")
+    return dest, words, str(pre.get("rate") or "+0%")
 
 
 def align_segments(segments, words):
@@ -109,13 +141,23 @@ def resolve_cues(plan_cues, seg_timing, words):
     return out
 
 
+def story_is_v2(story):
+    """A story needs a v2 storyboard when it carries any v2 field (new brains); old stories stay v1."""
+    return bool(story.get("storyboard_version") == 2 or story.get("narration_prebuilt") or story.get("language")
+                or story.get("brief_id") or any("visual" in s for s in story.get("segments", [])))
+
+
 def build_storyboard(story, job_dir, job_id, duration=20.0, tts=default_tts, audio_name="narration.mp3"):
     """Create the shared, versioned storyboard (and narration audio) for a story."""
     job_dir = pathlib.Path(job_dir)
     job_dir.mkdir(parents=True, exist_ok=True)
     text = " ".join(seg["text"] for seg in story["segments"])
-    audio = job_dir / audio_name
-    words, rate = synthesize_narration(text, story["voice"], audio, tts=tts)
+    version = 2 if story_is_v2(story) else sb_mod.STORYBOARD_VERSION
+    if story.get("narration_prebuilt"):
+        audio, words, rate = _prebuilt_narration(story, job_dir, audio_name, duration)
+    else:
+        audio = job_dir / audio_name
+        words, rate = synthesize_narration(text, story["voice"], audio, tts=tts, duration=duration)
     words = [{"word": w["word"], "start": round(float(w["start"]), 3), "end": round(float(w["end"]), 3)} for w in words]
     segs = align_segments(story["segments"], words)
     display = text.split()
@@ -129,7 +171,7 @@ def build_storyboard(story, job_dir, job_id, duration=20.0, tts=default_tts, aud
         scenes.append({"id": seg["id"], "start": start, "end": end, "narration": seg["text"],
                        "stickman": stick, "footage": dict(seg["footage"])})
     sb = {
-        "version": sb_mod.STORYBOARD_VERSION,
+        "version": version,
         "job_id": job_id,
         "topic": story["topic"],
         "canvas": dict(sb_mod.CANVAS),
@@ -141,6 +183,17 @@ def build_storyboard(story, job_dir, job_id, duration=20.0, tts=default_tts, aud
         "scenes": scenes,
         "music": None,
     }
+    if version == 2:
+        for k in ("language", "brief_id"):
+            if story.get(k) is not None:
+                sb[k] = story[k]
+        pre = story.get("narration_prebuilt") or {}
+        for k in ("persona", "engine"):
+            if pre.get(k) is not None:
+                sb["narration"][k] = pre[k]
+        for scene, seg in zip(scenes, story["segments"]):
+            if isinstance(seg.get("visual"), dict):
+                scene["visual"] = dict(seg["visual"])
     sb_mod.validate(sb)
     sb["storyboard_hash"] = sb_mod.storyboard_hash(sb)
     runlog.log("storyboard_built", job=job_id, hash=sb["storyboard_hash"][:12], rate=rate, cues=len(captions))

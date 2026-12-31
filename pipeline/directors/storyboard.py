@@ -7,7 +7,11 @@ captions are identical between renders. `storyboard_hash` covers everything a vi
 import hashlib
 import json
 
-STORYBOARD_VERSION = 1
+STORYBOARD_VERSION = 1  # what the current story path writes
+SUPPORTED_VERSIONS = (1, 2)
+# v2 adds optional top-level keys and narration keys; v1 storyboards are unchanged and keep their hashes.
+V2_KEYS = ("language", "brief_id")
+V2_NARRATION_KEYS = ("persona", "engine")
 CANVAS = {"width": 1080, "height": 1920, "fps": 30}
 DIRECTOR_NAMES = ("stickman", "realistic_footage")
 
@@ -47,6 +51,9 @@ def storyboard_hash(sb):
         "scenes": sb["scenes"],
         "music": sb.get("music"),
     }
+    if sb["version"] == 2:  # v1 hashes stay exactly as they were
+        keep.update({k: sb.get(k) for k in V2_KEYS})
+        keep["narration"].update({k: sb["narration"].get(k) for k in V2_NARRATION_KEYS})
     return sha256_text(canonical(keep))
 
 
@@ -54,8 +61,17 @@ def validate(sb):
     """Raise StoryboardError when the storyboard is malformed or timings are inconsistent."""
     if not isinstance(sb, dict):
         raise StoryboardError("Storyboard must be an object.")
-    if sb.get("version") != STORYBOARD_VERSION:
-        raise StoryboardError(f"Unsupported storyboard version {sb.get('version')!r}; expected {STORYBOARD_VERSION}.")
+    if sb.get("version") not in SUPPORTED_VERSIONS:
+        raise StoryboardError(f"Unsupported storyboard version {sb.get('version')!r}; expected one of {SUPPORTED_VERSIONS}.")
+    if sb["version"] == 1 and (any(k in sb for k in V2_KEYS) or any(k in sb.get("narration", {}) for k in V2_NARRATION_KEYS)
+                               or any("visual" in s for s in sb.get("scenes", []))):
+        raise StoryboardError("Version 1 storyboards cannot carry version 2 fields.")
+    if sb["version"] == 2:
+        if "language" in sb and sb["language"] not in ("en", "hi"):
+            raise StoryboardError(f"Unsupported language {sb['language']!r}.")
+        for s in sb.get("scenes", []):
+            if "visual" in s and not isinstance(s["visual"], dict):
+                raise StoryboardError(f"Scene {s.get('id')} visual must be an object.")
     for key in ("job_id", "topic", "canvas", "duration", "narration", "captions", "characters", "scenes"):
         if key not in sb:
             raise StoryboardError(f"Storyboard is missing '{key}'.")
