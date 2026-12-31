@@ -1,12 +1,12 @@
 {
   "date": "2026-12-31",
-  "used_seconds": 0,
+  "used_seconds": 547,
   "limit_seconds": 18000,
-  "left_seconds": 18000,
-  "used_minutes": 0.0,
-  "left_minutes": 300.0,
+  "left_seconds": 17453,
+  "used_minutes": 9.1,
+  "left_minutes": 290.9,
   "kill_switch": false,
-  "videos_today": 0,
+  "videos_today": 1,
   "daily_video_target": 1,
   "can_run": true
 }
