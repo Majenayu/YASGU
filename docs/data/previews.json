@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-30T13:34:03",
+  "updated": "2026-12-31T12:11:31",
   "entries": [
     {
       "job_id": "5ae6ca41",
@@ -59,10 +59,10 @@
       "job_id": "5ae6ca41",
       "director": "realistic_footage",
       "topic": "Why Your Brain Loves Procrastination",
-      "sha256": "0dbc6128a73d54d1aa3dd23e2184d699daa1a286fe631cab9c1eaa2393545754",
+      "sha256": "739c17ff17919c811ac04d7de0af2729a432830e44d6dbde86682cf59e4c9414",
       "duration": 20.0,
       "voice": "en-US-GuyNeural",
-      "generation": 3,
+      "generation": 4,
       "storyboard_hash": "5570d6e9f8d4c2757bebe99d487d086c9464bd02e04d38ac7996ebf7fd697834",
       "script": "Why does your brain love procrastination? Starting a hard task feels uncomfortable, so your brain hunts for relief. Scrolling pays you instantly, while the deadline waits for later. Each delay feels good, so the habit grows. Break the loop. Work for just two minutes, and momentum begins.",
       "meta": {
@@ -131,15 +131,14 @@
           "page_url": "https://commons.wikimedia.org/wiki/File:Sunday_Morning_Espresso_Routine_-_Grind_%2B_distribute_%2B_tamp_%2B_extraction_(15-Second_Abridged_Version).webm"
         }
       ],
-      "status": "rejected",
-      "asset_tag": "preview-5ae6ca41-realistic_footage-0dbc6128a73d",
-      "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-realistic_footage-0dbc6128a73d",
+      "status": "awaiting_review",
+      "asset_tag": "preview-5ae6ca41-realistic_footage-739c17ff1791",
+      "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-realistic_footage-739c17ff1791",
       "bundle_tag": "job-5ae6ca41",
-      "published": "2026-12-30T13:30:02",
-      "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-1d50f274537d07e45c4d",
-      "replaced_sha256": "d267c88e213b14138fd13c35932cbe2e08e740d399347b82e30a04ef00f3389a",
-      "regenerated": "2026-12-30T13:30:06",
-      "decided": "2026-12-30T13:34:03"
+      "published": "2026-12-31T12:11:27",
+      "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-90b3420794809b3dfc77",
+      "replaced_sha256": "0dbc6128a73d54d1aa3dd23e2184d699daa1a286fe631cab9c1eaa2393545754",
+      "regenerated": "2026-12-31T12:11:31"
     }
   ]
 }
