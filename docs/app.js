@@ -207,7 +207,7 @@ function vSettings() {
   const repo = repoUrl();
   return `<div class="card"><h2>Channel and pipeline</h2><div class="kv">${kv("Channel", S.channel)}${kv("Mode", MODE === "local" ? "Local (live)" : "GitHub-hosted (actions via GitHub)")}${kv("Upload privacy", up.mode)}${kv("Approval required", up.require_approval)}${kv("Videos per day", c.daily_video_target)}${kv("Daily limit (hours)", c.daily_run_limit_hours)}${kv("Video length", (v.min_seconds || "") + "-" + (v.max_seconds || "") + " s")}${kv("Languages", (c.languages || []).join(", "))}${kv("Niches (test)", (c.niches_test || []).join(", "))}${kv("Watermark", v.watermark_text)}${kv("Version", "app " + VERSION + (S.app_version ? " · server " + S.app_version : ""))}</div></div>
   <div class="card"><h2>Actions</h2><div class="action-grid"><button class="btn primary" data-act="rendernow">Render a Short</button><button class="btn ghost" data-act="verifyconnection">Check YouTube connection</button><button class="btn violet" data-act="sync">Sync views</button><button class="btn ghost" data-act="refresh">Refresh</button><button class="btn danger-soft" data-act="killtoggle">${(S.budget || {}).kill_switch ? "Resume" : "STOP ALL"}</button></div>
-  ${repo ? `<div class="link-grid"><a class="btn ghost" target="_blank" rel="noopener" href="${repo}/actions/workflows/daily-render.yml">Daily render ↗</a><a class="btn ghost" target="_blank" rel="noopener" href="${repo}/actions/workflows/upload-approved.yml">Upload approved ↗</a></div>` : ""}</div>${budgetCard()}`;
+  ${repo ? `<div class="link-grid"><a class="btn ghost" target="_blank" rel="noopener" href="${repo}/actions/workflows/director-make.yml">New video ↗</a><a class="btn ghost" target="_blank" rel="noopener" href="${repo}/actions/workflows/upload-approved.yml">Upload approved ↗</a></div>` : ""}</div>${budgetCard()}`;
 }
 
 function render() {
@@ -288,7 +288,7 @@ document.addEventListener("click", (ev) => {
   }
   else if (act === "verifyconnection") { cloudRedirect("verify-connection.yml", "Verify your YouTube channel. Nothing will upload."); }
   else if (act === "rendernow") {
-    cloudRedirect("daily-render.yml", "Run workflow to render one Short. No upload will happen.");
+    cloudRedirect("director-make.yml", "Run workflow to make a new video for review. No upload will happen.");
   }
   else if (act === "approvepublish") {
     if (MODE === "cloud") cloudRedirect("upload-approved.yml", "Confirm that you watched the preview, then tick approve_reviewed.", {"item_id": id, "approve_reviewed": "true"});
@@ -298,7 +298,7 @@ document.addEventListener("click", (ev) => {
     run(btn, "Syncing…", () => api("/api/sync_views", "POST", {}), (r) => "Views synced for " + ((r.result || {}).updated || 0) + " video(s)");
   }
   else if (["approve", "reject", "regenerate"].includes(act)) {
-    if (cloudRedirect("queue-action.yml", "Choose the action for this item.", {"item_id": id, "action": act})) return;
+    if (MODE === "cloud") { location.href = "./"; return; } // decisions now happen on the director screen (queue-action.yml retired)
     run(btn, "Working…", () => api(`/api/items/${id}/${act}`, "POST", {}), { approve: "Approved. Upload is now unlocked.", reject: "Rejected.", regenerate: "Marked for re-render." }[act]);
   }
   else if (act === "upload") {

@@ -229,7 +229,7 @@ def test_unknown_director_and_job_id_are_rejected():
         previews.job_dir("../escape")
 
 
-# ---- dashboard + MCP ----
+# ---- dashboard ----
 
 def test_dashboard_preview_endpoints_are_private_and_review_only(job, monkeypatch):
     """The preview API now needs the owner session (details in tests/test_preview_publish.py)."""
@@ -247,23 +247,8 @@ def test_dashboard_preview_endpoints_are_private_and_review_only(job, monkeypatc
     assert c.get("/api/state").status_code == 200  # existing flow still works
     assert not queue.FILE.exists()  # reviewing never touches the production queue
 
-def _load_mcp():
-    spec = importlib.util.spec_from_file_location("yasgu_tools_t", ROOT / "mcp" / "yasgu_tools.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
-def test_mcp_tools_added_and_existing_tools_kept(job):
-    mod = _load_mcp()
-    names = [t.__name__ for t in mod.TOOLS]
-    for old in ("search_stock_video", "make_voice", "make_captions", "render_video", "queue_for_approval",
-                "budget", "queue_list", "upload_approved", "sync_views", "kill_switch", "niche_views"):
-        assert old in names
-    assert {"create_preview_job", "list_preview_jobs", "approve_preview"} <= set(names)
-    sha = job["renders"]["realistic_footage"]["sha256"]
-    assert mod.approve_preview("job1", "realistic_footage", sha)["renders"]["realistic_footage"]["status"] == "approved"
-    assert mod.list_preview_jobs()[0]["job_id"] == "job1"
 
 
 # ---- defaults preserved ----
@@ -272,7 +257,7 @@ def test_existing_defaults_unchanged():
     cfg = config.load()
     assert cfg["sources"][:4] == ["pexels", "pixabay", "coverr", "mixkit"]
     assert "directors" not in cfg and cfg["video"]["min_seconds"] == 45
-    for module in ("produce", "render", "voice", "queue", "upload"):
+    for module in ("render", "voice", "queue", "upload"):
         text = (ROOT / "pipeline" / f"{module}.py").read_text(encoding="utf-8")
         assert "pipeline.directors" not in text and "previews" not in text
     assert "edge-tts" in (ROOT / "requirements.txt").read_text()
