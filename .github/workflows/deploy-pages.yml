@@ -18,6 +18,7 @@ on:
       - "Director preview regenerate"
       - "Director make (new video for review)"
       - "Director thumbnail choice"
+      - "Healthcheck (providers and services)"
       - "Cloud Control (stop / resume)"
     types: [completed]
   workflow_dispatch:

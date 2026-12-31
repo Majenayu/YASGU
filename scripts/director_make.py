@@ -180,6 +180,11 @@ def publish(job_id, repo, create_releases=True, manifest_path=None, status_path=
     status = {"job_id": job_id, "status": result["status"], "reason": result.get("reason"),
               "published": [e["director"] for e in entries], "at": _now()}
     write_status(status, status_path)
+    try:  # owner notification (ntfy / Telegram) only when its secret is set
+        from pipeline.brains import notify
+        notify.job_published(status)
+    except Exception:  # noqa: BLE001
+        pass
     return status
 
 

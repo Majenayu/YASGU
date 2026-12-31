@@ -1,0 +1,44 @@
+name: Housekeeping (weekly prune)
+
+# Weekly (plan.md 8, T-21). Prunes DRAFT preview releases of rejected or superseded versions, bundles of finished
+# jobs, cache and old logs (rules in scripts/housekeeping.py). DRY RUN unless the owner sets repository variable
+# HOUSEKEEPING_APPLY=true, or dispatches it with apply=true. Never touches published releases, the manifest or queue.
+
+on:
+  schedule:
+    - cron: "23 5 * * 0"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Really delete (otherwise only list what would be deleted)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yasgu-state
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner || github.actor == 'Majenayush')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APPLY: ${{ inputs.apply == true || vars.HOUSEKEEPING_APPLY == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Prune (dry run unless enabled)
+        run: |
+          if [ "$APPLY" = "true" ]; then python scripts/housekeeping.py --apply; else python scripts/housekeeping.py; fi

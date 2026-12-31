@@ -87,6 +87,7 @@ function api(method, url, body) {
   const j = (o, s = 200) => ({ status: s, body: JSON.stringify(o) });
   if (method === "GET" && p.endsWith("/contents/docs/data/previews.json")) return j({ schema: 1, entries: G.entries });
   if (method === "GET" && p.endsWith("/actions/runs")) return j({ workflow_runs: G.runs });
+  if (method === "GET" && p.endsWith("/contents/docs/data/health.json")) return G.health ? j(G.health) : j({ message: "Not Found" }, 404);
   if (method === "GET" && p.endsWith("/actions/variables/DIRECTOR_MEDIA_KEY")) { G.keyReads = (G.keyReads || 0) + 1; return G.policy.noKey ? j({ message: "Not Found" }, 404) : j({ name: "DIRECTOR_MEDIA_KEY", value: FX.key }); }
   if (method === "GET" && p.endsWith("/actions/variables")) return G.policy.noVars ? j({ message: "Forbidden" }, 403) : j({ total_count: 1, variables: [] });
   if (/check-runs|annotations/.test(p)) { G.checksCalls = (G.checksCalls || 0) + 1; return j({ message: "fine-grained tokens cannot use the Checks API" }, 403); }
@@ -238,6 +239,18 @@ await shot("desktop-plan9");
 reset(); await open("", { token: false }); await ready();
 await ev(`document.getElementById('new-video').click(); document.getElementById('nv-send').click()`); await sleep(400);
 check("new video without authorization sends nothing", G.dispatches.length === 0 && await ev(`!document.getElementById('setup').hidden`));
+
+// ============ 1d. T-20 System strip: a forced provider outage shows red ============
+reset(); G.health = { time: "2026-12-31T04:41:00+00:00", ok: true, items: [{ name: "groq", state: "ok", ok: true }, { name: "gemini", state: "off", ok: true }, { name: "edge_tts", state: "ok", ok: true }, { name: "commons", state: "ok", ok: true }] };
+await open(""); await ready();
+check("system strip green when everything works", await until(`!document.getElementById('system').hidden && /System: all working/.test(document.getElementById('system').innerText) && !!document.querySelector('.sys.green')`, 10000));
+G.health = { time: "2026-12-31T05:41:00+00:00", ok: false, items: [{ name: "groq", state: "down", ok: false }, { name: "gemini", state: "off", ok: true }, { name: "edge_tts", state: "ok", ok: true }, { name: "commons", state: "ok", ok: true }] };
+await ev(`document.getElementById('refresh').click()`);
+check("forced provider outage shows red with its name", await until(`!!document.querySelector('.sys.red') && /Groq not working/.test(document.getElementById('system').innerText)`, 10000), await ev(`document.getElementById('system').innerText`));
+await ev(`document.querySelector('.sys').open=true`); await sleep(150);
+check("system details list every service", /Gemini: not set up/.test(await ev(`document.getElementById('system').innerText`)));
+await shot("mobile-system-red");
+check("touch targets still >= 48px with the strip", (await ev(`Array.from(document.querySelectorAll('button.btn,a.btn')).map(b=>Math.round(b.getBoundingClientRect().height))`)).every((h) => h >= 48));
 
 // ============ 2. no device authorization: one-time setup, nothing dispatched ============
 reset(); await open("", { token: false }); await ready();

@@ -22,6 +22,14 @@ def _out(name, value):
             f.write(f"{name}={value}\n")
 
 
+def _notify(entry):
+    try:  # owner notification only when its secret is set; never affects the outcome
+        from pipeline.brains import notify
+        notify.upload_outcome(entry)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def fetch_thumbnail(job, director, tag, folder, download=None):
     """Best effort: the chosen thumbnail of this preview, or None (the video still uploads without it)."""
     download = download or remote.download_asset
@@ -66,16 +74,19 @@ def main(argv=None):
             return 0
         if mode == "upload":
             e = remote.finish_upload(env["ITEM_ID"], env["APPROVAL_ID"])
+            _notify(e)
             print(f"UPLOADED {e['director']} {e['job_id']}: {e.get('youtube_url')}")
             return 0
     except upload.UploadIncomplete as exc:  # subclass of UploadUncertain: must come first
         text = getattr(exc, "note", None) or upload.INCOMPLETE_NOTE
         remote.record_notice(job, director, env.get("GITHUB_RUN_ID"), mode, text)
+        _notify({"status": "uncertain", "job_id": job, "director": director})
         print(f"::error::{exc}")
         print(f"UPLOAD INCOMPLETE, NEEDS LINK CHECK: {exc}")
         return 2
     except upload.UploadUncertain as exc:
         remote.record_notice(job, director, env.get("GITHUB_RUN_ID"), mode, "The upload reply was lost. Check YouTube before doing anything else.")
+        _notify({"status": "uncertain", "job_id": job, "director": director})
         print(f"::error::Upload outcome unknown ({exc}). Do not upload again; link the existing YouTube video id.")
         print("NEEDS LINK CHECK: do NOT upload again; link the existing YouTube video id.")
         return 2

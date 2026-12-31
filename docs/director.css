@@ -135,3 +135,15 @@ details[open] summary::after{content:"\25B4"}
 .badge{position:absolute;left:4px;top:4px;padding:2px 6px;border-radius:6px;font-size:.7rem;font-weight:700;background:var(--accent);color:var(--accent-t)}
 .finds,.srcs{margin:6px 0 0;padding-left:1.1rem;display:grid;gap:4px;font-size:.88rem}
 .srcs a{color:var(--accent);word-break:break-all}
+
+/* T-20 System strip */
+.system{max-width:1040px;margin:0 auto 12px}
+.system[hidden]{display:none}
+.sys{padding:2px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.sys.red{border-color:var(--bad);background:rgba(255,107,107,.08)}
+.sys summary{color:var(--text);gap:10px;justify-content:flex-start}
+.sys summary::after{margin-left:auto}
+.sdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none;margin-right:8px}
+.sdot.ok{background:var(--ok)}.sdot.down{background:var(--bad)}.sdot.off{background:var(--line)}
+.sys-items{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:6px}
+.sys-items li{display:flex;align-items:center}
