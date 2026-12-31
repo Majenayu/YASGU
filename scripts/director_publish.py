@@ -74,7 +74,11 @@ def ensure_release(tag, repo, title, notes, files):
 
 
 def bundle_files(job_id):
+    """Top-level job files plus the brain artifacts, flattened as brains__<name>.json (release assets have no folders),
+    so a new take (director-make mode new_take) can reuse the parent's brief, script and plan."""
     d = previews.job_dir(job_id)
+    for p in sorted((d / "brains").glob("*.json")) if (d / "brains").is_dir() else []:
+        (d / f"brains__{p.name}").write_bytes(p.read_bytes())
     return [p for p in sorted(d.iterdir()) if p.is_file() and p.suffix in BUNDLE_SUFFIXES and not p.name.startswith("upload_")]
 
 

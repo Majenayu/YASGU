@@ -4,7 +4,8 @@
     python scripts/director_make.py publish  # draft Releases + docs/data/previews.json (short; group yasgu-state)
 
 Inputs come from env only: JOB_ID (optional, else generated), NICHE, LANGUAGE, TOPIC, MODE (new_video|new_take),
-PARENT_JOB, DIRECTORS (comma list). Exit codes: 0 ready, 3 needs_attention (artifacts kept, reason recorded in
+PARENT_JOB, TAKE (new_take only: script = same brief, new script; voice = same brief, script and plan, new performance),
+DIRECTORS (comma list). Exit codes: 0 ready, 3 needs_attention (artifacts kept, reason recorded in
 docs/data/make_status.json and shown on the Pages screen), 1 unexpected error.
 Nothing here uploads to YouTube. Approval still goes through director-review.yml only.
 """
@@ -28,6 +29,7 @@ STATUS_FILE = config.ROOT / "docs" / "data" / "make_status.json"
 RESULT = "make_result.json"
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 MODES = ("new_video", "new_take")
+TAKES = {"script": ("strategist",), "voice": ("strategist", "writer", "planner")}
 
 
 class Refused(ValueError):
@@ -56,10 +58,35 @@ def read_inputs(env=os.environ):
         raise Refused("Invalid PARENT_JOB.")
     if mode == "new_take" and not parent:
         raise Refused("new_take needs PARENT_JOB.")
+    take = (env.get("TAKE") or "script").strip() if mode == "new_take" else None
+    if take is not None and take not in TAKES:
+        raise Refused(f"TAKE must be one of {sorted(TAKES)}.")
     topic = " ".join((env.get("TOPIC") or "").split())[:70] or None
     niche = re.sub(r"[^a-z_]", "", (env.get("NICHE") or "").lower())[:30] or None
     return {"job_id": job_id, "mode": mode, "language": language, "directors": directors, "parent_job": parent,
-            "topic": topic, "niche": niche}
+            "topic": topic, "niche": niche, "take": take}
+
+
+def seed_take(inputs, fetch_bundle=None):
+    """new_take: copy the parent's brain artifacts that this take keeps into the new job, so those brains resume
+    instead of running again. fetch_bundle(tag, dest_dir) downloads the parent's private job bundle."""
+    import tempfile
+    keep = TAKES[inputs["take"]]
+    fetch_bundle = fetch_bundle or remote.download_bundle
+    with tempfile.TemporaryDirectory() as tmp:
+        fetch_bundle(f"job-{inputs['parent_job']}", tmp)
+        brains = previews.job_dir(inputs["job_id"]) / "brains"
+        brains.mkdir(parents=True, exist_ok=True)
+        missing = []
+        for name in keep:
+            src = pathlib.Path(tmp) / f"brains__{name}.json"
+            if not src.is_file():
+                missing.append(name)
+                continue
+            (brains / f"{name}.json").write_bytes(src.read_bytes())
+    if missing:
+        raise Refused(f"The parent job has no saved {', '.join(missing)} result; make a new video instead.")
+    return keep
 
 
 def default_maker(inputs, **kw):
@@ -103,6 +130,9 @@ def make(env=None, maker=None, **kw):
         if prev.get("status") == "ready":
             return prev
     try:
+        if inputs["mode"] == "new_take" and not (d / "brains" / f"{TAKES[inputs['take']][-1]}.json").exists():
+            seed_take(inputs, kw.pop("fetch_bundle", None))
+        kw.pop("fetch_bundle", None)
         out = maker(inputs, **kw)
         job = out["job"]
         ready = [n for n, r in job["renders"].items() if r.get("status") == "preview_ready"]
@@ -113,7 +143,7 @@ def make(env=None, maker=None, **kw):
     except Exception as e:  # noqa: BLE001
         kind = type(e).__name__
         reason = str(getattr(e, "reason", e))[:400]
-        status = "needs_attention" if kind in ("NeedsAttention", "KillSwitchOn", "BudgetExceeded", "PreviewError") else "error"
+        status = "needs_attention" if kind in ("NeedsAttention", "KillSwitchOn", "BudgetExceeded", "PreviewError", "Refused") else "error"
         result = {"job_id": inputs["job_id"], "status": status, "reason": f"{kind}: {reason}", "ready": [],
                   "inputs": inputs, "extras": {}, "at": _now()}
     d.mkdir(parents=True, exist_ok=True)

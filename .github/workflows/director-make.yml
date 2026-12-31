@@ -6,7 +6,7 @@ name: Director make (new video for review)
 # only the short publish job joins yasgu-state.
 # The daily schedule is OFF until the owner sets repository variable DIRECTOR_DAILY=true.
 
-run-name: Director make ${{ inputs.mode || 'scheduled' }} ${{ inputs.topic || '' }}
+run-name: Director make ${{ inputs.mode || 'scheduled' }} ${{ inputs.parent_job || '' }} ${{ inputs.take || '' }} ${{ inputs.topic || '' }}
 
 on:
   schedule:
@@ -40,6 +40,12 @@ on:
         required: false
         default: ""
         type: string
+      take:
+        description: "new_take only: script (same brief, new script) or voice (same script, new performance)"
+        required: false
+        default: script
+        type: choice
+        options: [script, voice]
 
 permissions:
   contents: write
@@ -65,6 +71,8 @@ jobs:
       TOPIC: ${{ inputs.topic }}
       MODE: ${{ inputs.mode }}
       PARENT_JOB: ${{ inputs.parent_job }}
+      TAKE: ${{ inputs.take }}
+      GH_TOKEN: ${{ github.token }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

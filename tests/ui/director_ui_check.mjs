@@ -1,6 +1,7 @@
 // Browser check of the Pages director screen against a MOCKED GitHub API (no network, no real decisions).
 // usage: node director_ui_check.mjs <chrome> <docsDir> <outDir> <fixture.json>
-// fixture.json: {"key": base64url, "clips": {"stickman": [sha_v1, sha_v2], "realistic_footage": [sha_v1, sha_v2]}}
+// fixture.json: {"key": base64url, "clips": {"stickman": [sha_v1, sha_v2], "realistic_footage": [sha_v1, sha_v2]},
+//                "thumbs": {"stickman": [sha_a, sha_b, sha_c]}}  (encrypted 1280x720 JPEGs in media/)
 // docsDir must contain media/<sha>.bin encrypted with that key (built by tests/test_director_player.py).
 // It serves docs/, intercepts every https://api.github.com request in Chrome and simulates what the workflows do.
 import { spawn } from "node:child_process";
@@ -38,16 +39,24 @@ const A = "a".repeat(63), B = "b".repeat(63);
 const mk = (dir) => ({ job_id: "5ae6ca41", director: dir, topic: "Why Your Brain Loves Procrastination", sha256: FX.clips[dir][0], duration: 20, voice: "en-US-GuyNeural", generation: 1, status: "awaiting_review",
   meta: { channel: "awesomecontents", title: "Why Your Brain Loves Procrastination #Shorts", description: "Why does your brain love procrastination?\n\n#facts #Shorts", tags: ["facts", "shorts"], privacy: "public" },
   watch_url: "https://github.com/Majenayu/YASGU/releases/tag/untagged-" + dir, published: "2026-12-30T10:00:00" });
+const extras = (dir) => dir === "stickman"
+  ? { thumbnails: { chosen: "a", chosen_by: "judge", judge_pick: "a", overlay_text: "LOVES DELAY", variants: FX.thumbs.stickman.map((s, i) => ({ id: "abc"[i], sha256: s, scores: { contrast: 12, text_height_pct: 15, legible_small: true, clutter: 0.1 } })) },
+      qa: { verdict: "pass", scores: { human_feel: 92, script: 100, thumbnail: 100 }, findings: [] },
+      brief: { topic: "Why Your Brain Loves Procrastination", angle: "Your brain trades a future reward for relief right now.", sources: ["https://en.wikipedia.org/wiki/Procrastination"], realistic_feasible: true },
+      trace_summary: { agents: { "writer.draft": ["fact_scriptwriter"], "thumbnail.concept": ["rule_concept"] }, degraded: ["degraded:writer.hooks"] } }
+  : { qa: { verdict: "needs_attention", scores: { human_feel: 70 }, findings: ["tech: picture frozen for 2.5+ s at [3.0] s"] } };
 let G;
 function reset(policy = {}) {
-  G = { entries: [mk("stickman"), mk("realistic_footage")], runs: [], dispatches: [], annotations: {}, nextId: 1000, policy, now: 0, userLogin: "Majenayush", wf: true };
+  G = { entries: [mk("stickman"), mk("realistic_footage")].map((e) => Object.assign(e, extras(e.director))), runs: [], dispatches: [], annotations: {}, nextId: 1000, policy, now: 0, userLogin: "Majenayush", wf: true };
 }
 const sha = (e) => e.sha256;
 function simulate(workflow, inputs) {
   const id = G.nextId++;
-  const kind = workflow === "director-regenerate.yml" ? "regenerate" : inputs.decision;
+  const kind = workflow === "director-regenerate.yml" ? "regenerate" : workflow === "director-thumbnail.yml" ? "thumbnail" : workflow === "director-make.yml" ? "make" : inputs.decision;
+  const title = kind === "make" ? `Director make ${inputs.mode} ${inputs.parent_job || ""} ${inputs.take || ""} ${inputs.topic || ""}`
+    : kind === "thumbnail" ? `Director thumbnail ${inputs.job_id} ${inputs.director} ${inputs.variant}` : `Director ${kind} ${inputs.job_id} ${inputs.director} ${inputs.video_sha256}`;
   const run = { id, status: "queued", conclusion: null, created_at: new Date().toISOString(), html_url: "https://github.com/Majenayu/YASGU/actions/runs/" + id,
-    display_title: `Director ${kind} ${inputs.job_id} ${inputs.director} ${inputs.video_sha256}` };
+    display_title: title };
   G.runs.unshift(run);
   const e = G.entries.find((x) => x.job_id === inputs.job_id && x.director === inputs.director);
   setTimeout(() => { run.status = "in_progress"; }, 600);
@@ -56,11 +65,14 @@ function simulate(workflow, inputs) {
     const fail = (m) => { run.conclusion = "failure"; if (e) e.notice = { run_id: String(id), action: kind, message: /Nothing was uploaded|unchanged/.test(m) ? m : m + (kind === "regenerate" ? " The current version is unchanged." : " Nothing was uploaded.") }; };
     if (G.policy.failSilently) { run.conclusion = "failure"; return; } // old runs: no notice recorded
     if (G.policy.fail) return fail(G.policy.fail);
+    if (kind === "make") return; // a new job would appear later as new entries
     if (!e || e.sha256 !== inputs.video_sha256) return fail("No preview with that hash is published for this director (stale approval).");
+    if (kind === "thumbnail") { Object.assign(e.thumbnails, { chosen: inputs.variant, chosen_by: "owner" }); return; }
     if (kind === "regenerate") {
       if (String(e.generation) !== inputs.generation) return fail("This preview was already regenerated (stale request).");
       if (["uploaded", "uploading", "uncertain"].includes(e.status)) return fail("Preview is " + e.status + "; it cannot be regenerated.");
       const n = e.generation + 1; Object.assign(e, { generation: n, status: "awaiting_review", sha256: FX.clips[e.director][n - 1] || ("e".repeat(63) + n), regenerated: "2026-12-30T11:00:0" + n });
+      delete e.thumbnails; delete e.qa; // bound to the old video (build_entries only attaches them for the exact sha)
     } else if (kind === "reject") {
       if (["uploaded", "uploading", "uncertain"].includes(e.status)) return fail("Preview is " + e.status + "; it can no longer be rejected.");
       e.status = "rejected";
@@ -138,7 +150,7 @@ for (const w of ["Today", "Queue", "History", "Review", "Settings", "Stats"]) ch
 for (const w of ["sha", "SHA", "token", "Token", "workflow", "Workflow", "a".repeat(20), "5ae6ca41"]) check("decision UI hides '" + w.slice(0, 8) + "'", !t0.includes(w));
 check("approve consequence is inline", /Uploads this exact video to YouTube as PUBLIC on awesomecontents right away\. No further confirmation/.test(t0));
 check("reject and regenerate consequences inline", /Never uploads this one/.test(t0) && /Renders only this version again/.test(t0));
-check("no link leaves Pages to watch", await ev(`document.querySelectorAll('.card a[target=_blank], a.watch').length===0`));
+check("no link leaves Pages to watch (only source links in Why this video)", await ev(`document.querySelectorAll('.card a[target=_blank]:not(.src), a.watch').length===0`));
 const sizes = await ev(`Array.from(document.querySelectorAll('button.btn,a.btn')).map(b=>Math.round(b.getBoundingClientRect().height))`);
 check("every touch target >= 48px (mobile)", sizes.length >= 6 && sizes.every((h) => h >= 48), sizes.join(","));
 check("no horizontal scroll on mobile", await ev("document.documentElement.scrollWidth<=window.innerWidth"));
@@ -188,6 +200,45 @@ check("missing key explained, nothing played", await until(`/not set up yet/.tes
 reset(); await open("", { token: false }); await ready();
 check("unauthorized device: player asks for authorization and fetches no media", /Authorize this device to play/.test(await text("stickman")) && !G.mediaHits && !G.keyReads);
 
+// ============ 1c. plan.md 9: thumbnail picker, why panel, needs attention, regenerate menu, new video ============
+reset(); await open(""); await ready();
+check("thumbnail picker shows 3 decrypted 1280x720 variants", await until(`(()=>{const i=${card("stickman")}.querySelectorAll('img.timg');return i.length===3 && Array.from(i).every(x=>x.src.startsWith('blob:') && x.naturalWidth===1280 && x.naturalHeight===720)})()`, 30000));
+check("judge pick badge and current choice shown", await ev(`${card("stickman")}.querySelector('.thumb[data-variant=a] .badge')!==null && ${card("stickman")}.querySelector('.thumb[data-variant=a]').getAttribute('aria-pressed')==='true'`));
+check("no picker when a preview has no thumbnails", await ev(`${card("realistic_footage")}.querySelectorAll('.thumb').length===0`));
+check("needs attention shown with findings, approve still offered", /Needs attention/.test(await text("realistic_footage")) && /picture frozen/.test(await text("realistic_footage")) && await ev(`!!${card("realistic_footage")}.querySelector('[data-act=approve_upload]')`));
+await ev(`${card("stickman")}.querySelector('details.why').open=true`); await sleep(200);
+const why = await text("stickman");
+check("why this video: angle, sources, quality check and how it was made", /Angle:/.test(why) && /Sources:/.test(why) && /Quality check: passed/.test(why) && /How this was made:/.test(why) && /Simplified steps: writer.hooks/.test(why), why);
+check("source links are https and leave GitHub alone", await ev(`Array.from(document.querySelectorAll('a.src')).every(a=>a.href.startsWith('https://') && !a.href.includes('github.com') && a.rel.includes('noopener'))`));
+await shot("mobile-why");
+await ev(`${card("stickman")}.querySelector('.thumb[data-variant=c]').click()`); await ev(`${card("stickman")}.querySelector('.thumb[data-variant=c]') && ${card("stickman")}.querySelector('.thumb[data-variant=c]').click()`); await sleep(600);
+const td = G.dispatches.filter((d) => d.workflow === "director-thumbnail.yml");
+check("thumbnail tap dispatches once with the exact video and variant", td.length === 1 && td[0].inputs.variant === "c" && td[0].inputs.video_sha256 === G.entries[0].sha256 && td[0].inputs.director === "stickman", JSON.stringify(td));
+check("owner pick is shown as saved", await until(`/Your pick is saved/.test(${card("stickman")}.innerText) && ${card("stickman")}.querySelector('.thumb[data-variant=c]').getAttribute('aria-pressed')==='true'`, 30000), await text("stickman"));
+await ev(`${card("stickman")}.querySelector('details.more').open=true`); await sleep(200);
+check("regenerate menu offers voice, script and topic, each explained", await ev(`['take_voice','take_script','new_topic'].every(a=>{const b=${card("stickman")}.querySelector('[data-act='+a+']'); return b && document.getElementById(b.getAttribute('aria-describedby'))})`));
+await tap("stickman", "take_voice"); await sleep(500); await tap("stickman", "new_topic"); await sleep(500);
+const md = G.dispatches.filter((d) => d.workflow === "director-make.yml");
+check("new voice take dispatches director-make once (second request waits)", md.length === 1 && md[0].inputs.mode === "new_take" && md[0].inputs.take === "voice" && md[0].inputs.parent_job === "5ae6ca41", JSON.stringify(md));
+check("make progress strip shown", await until(`!document.getElementById('make').hidden && /Making a new video/.test(document.getElementById('make').innerText)`, 8000));
+check("no review decision was sent by these taps", G.dispatches.every((d) => d.workflow !== "director-review.yml"));
+await shot("mobile-make");
+reset(); await open(""); await ready();
+await ev(`document.getElementById('new-video').click()`); await sleep(200);
+check("new video sheet opens", await ev(`!document.getElementById('sheet').hidden`));
+check("no horizontal scroll with the sheet open (mobile)", await ev("document.documentElement.scrollWidth<=window.innerWidth"));
+await shot("mobile-new-video");
+await ev(`document.getElementById('nv-topic').value='How bees  vote'; document.getElementById('nv-niche').value='Science!'; document.getElementById('nv-send').click(); document.getElementById('nv-send').click()`); await sleep(700);
+const nv = G.dispatches.filter((d) => d.workflow === "director-make.yml");
+check("new video dispatches director-make once with cleaned inputs", nv.length === 1 && nv[0].inputs.mode === "new_video" && nv[0].inputs.topic === "How bees vote" && nv[0].inputs.niche === "science" && nv[0].inputs.language === "en" && nv[0].ref === "main", JSON.stringify(nv));
+check("sheet closes after sending", await ev(`document.getElementById('sheet').hidden`));
+await open("", { w: 1280, h: 900, mobile: false }); await ready();
+check("desktop: picker and menu render without overflow", await until(`${card("stickman")}.querySelectorAll('.thumb').length===3`) && await ev("document.documentElement.scrollWidth<=window.innerWidth"));
+await shot("desktop-plan9");
+reset(); await open("", { token: false }); await ready();
+await ev(`document.getElementById('new-video').click(); document.getElementById('nv-send').click()`); await sleep(400);
+check("new video without authorization sends nothing", G.dispatches.length === 0 && await ev(`!document.getElementById('setup').hidden`));
+
 // ============ 2. no device authorization: one-time setup, nothing dispatched ============
 reset(); await open("", { token: false }); await ready();
 check("setup banner shown when device not authorized", await until(`!document.getElementById('setup').hidden`));
@@ -227,7 +278,7 @@ await sleep(600);
 check("regenerate dispatches once to the regenerate workflow for that director only", G.dispatches.length === 1 && G.dispatches[0].workflow === "director-regenerate.yml" && G.dispatches[0].inputs.director === "stickman" && G.dispatches[0].inputs.generation === "1");
 check("regenerate shows progress", await until(`/Making a fresh version/.test(${card("stickman")}.innerText)`, 5000));
 check("fresh version appears pending (version 2)", await until(`/New version/.test(${card("stickman")}.innerText) && /Fresh version ready/.test(${card("stickman")}.innerText)`, 30000), await text("stickman"));
-check("other director untouched", G.entries[1].sha256 === oldB && /Needs your decision/.test(await text("realistic_footage")));
+check("other director untouched", G.entries[1].sha256 === oldB && /Needs your decision|Needs attention/.test(await text("realistic_footage")));
 check("player switches to the fresh version", await until(`${card("stickman")}.querySelector('.player.ready') && ${card("stickman")}.querySelector('.player').dataset.sha===${JSON.stringify(FX.clips.stickman[1])}`, 30000), await text("stickman"));
 await shot("mobile-regenerated");
 await tap("stickman", "approve_upload"); await sleep(600);

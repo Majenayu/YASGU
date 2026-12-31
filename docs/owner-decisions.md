@@ -35,3 +35,8 @@ Also chosen while building:
   Loudness window for the finished video: -18 to -10 LUFS.
 - Packaging (T-16): titles at most 60 characters before the ` #Shorts` suffix; at most 3 hashtags (`#Shorts`,
   the niche, `#awesomecontents`); the description lists the brief's sources and the disclosure line.
+- Regenerate menu (T-18): **Visuals** re-renders one director (`director-regenerate.yml`, unchanged). **New voice**,
+  **New script** and **New topic** start a new job through `director-make.yml` (`mode: new_take` with `take: voice`
+  or `take: script`, or `mode: new_video`), because that workflow already has the LLM secrets and the long-build
+  concurrency group. A take reuses the parent's brain artifacts from its private job bundle (`brains__*.json`). The
+  old video stays on the screen until a decision is made.

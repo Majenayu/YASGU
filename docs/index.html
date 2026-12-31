@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; media-src blob:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; media-src blob:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0c0b0a">
 <title>Director previews - awesomecontents</title>
 <link rel="manifest" href="manifest.json?v=8">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="director.css?v=3">
+<link rel="stylesheet" href="director.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -26,6 +26,19 @@
   <button class="icon-btn" id="refresh" type="button" aria-label="Refresh now">&#8635;</button>
   <span class="avatar" id="avatar" hidden></span>
 </header>
+<div class="newrow"><button class="btn new" id="new-video" type="button" aria-expanded="false" aria-controls="sheet">+ New video</button></div>
+<section id="sheet" class="sheet" hidden aria-label="Make a new video">
+  <p class="sheet-title"><strong>Make a new video.</strong> Leave everything empty to let the channel pick (surprise me).</p>
+  <label for="nv-topic">Topic (optional)</label>
+  <input id="nv-topic" type="text" maxlength="70" autocomplete="off" placeholder="Surprise me">
+  <label for="nv-niche">Niche (optional)</label>
+  <input id="nv-niche" type="text" maxlength="30" autocomplete="off" placeholder="facts">
+  <label for="nv-lang">Language</label>
+  <select id="nv-lang"><option value="en" selected>English</option><option value="hi">Hindi</option></select>
+  <div class="row"><button class="sbtn primary" id="nv-send" type="button">Make it</button><button class="sbtn" id="nv-cancel" type="button">Cancel</button></div>
+  <p class="hint" id="nv-msg" role="status"></p>
+</section>
+<div id="make" class="make" hidden></div>
 <div id="setup" class="setup" hidden></div>
 <nav class="tabs" id="tabs" role="tablist" aria-label="Version" hidden></nav>
 <main id="cards" class="cards" aria-busy="true">
@@ -35,6 +48,6 @@
 <p id="status" class="sr" role="status" aria-live="polite"></p>
 <footer class="foot"><span id="who"></span></footer>
 <noscript><p class="empty">This page needs JavaScript.</p></noscript>
-<script src="director.js?v=5"></script>
+<script src="director.js?v=6"></script>
 </body>
 </html>

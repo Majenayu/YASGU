@@ -1,5 +1,7 @@
 /* Director-only screen for GitHub Pages. Shows the current Stickman and Realistic previews and sends one decision per tap
    to GitHub Actions: Approve (uploads that exact video), Reject (never uploads) or Regenerate (render that version again).
+   Also (plan.md 9): New video, the regenerate menu (visuals / voice / script / topic), the thumbnail picker, the
+   "Why this video" panel and the needs-attention state from the automatic quality check.
    No server: the decision is a workflow_dispatch from this browser using the device authorization saved by authorize.html.
    The workflows re-check the owner account, hash, rights, kill switch, budget and duplicates before anything is uploaded. */
 (function () {
@@ -9,15 +11,20 @@
   const API = "https://api.github.com";
   const ORDER = ["stickman", "realistic_footage"];
   const NAMES = { stickman: "Stickman", realistic_footage: "Realistic footage" };
-  const WORKFLOW = { approve_upload: "director-review.yml", reject: "director-review.yml", regenerate: "director-regenerate.yml" };
+  const WORKFLOW = { approve_upload: "director-review.yml", reject: "director-review.yml", regenerate: "director-regenerate.yml",
+    thumbnail: "director-thumbnail.yml", take_voice: "director-make.yml", take_script: "director-make.yml", new_topic: "director-make.yml",
+    new_video: "director-make.yml" };
+  const MAKE_ACTS = new Set(["take_voice", "take_script", "new_topic", "new_video"]);
+  const PEND_MS = 150000;
   const STEPS = {
+    new_video: ["Sent to GitHub", "Writing, voicing and rendering", "Ready for your decision"],
     approve_upload: ["Sent to GitHub", "Safety checks and upload", "Finished"],
     reject: ["Sent to GitHub", "Recording your decision", "Finished"],
     regenerate: ["Sent to GitHub", "Rendering a fresh preview", "Finished"],
   };
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const S = { entries: [], runs: [], open: new Set(), sig: "", fetching: false, deferred: false, active: 0, lost: {} };
+  const S = { entries: [], runs: [], open: new Set(), openWhy: new Set(), openMore: new Set(), sig: "", fetching: false, deferred: false, active: 0, lost: {}, make: null };
 
   function repo() {
     const m = /^([^.]+)\.github\.io$/.exec(location.hostname), seg = location.pathname.split("/")[1];
@@ -59,6 +66,14 @@
     const r = await fetch("data/previews.json?_=" + Date.now(), { cache: "no-store" });
     if (!r.ok) throw new Error("Could not load the previews.");
     return r.json();
+  }
+
+  async function loadMakeStatus() {
+    try {
+      const r = await gh(`/repos/${repo()}/contents/docs/data/make_status.json?ref=main`, { headers: { Accept: "application/vnd.github.raw+json" } });
+      if (r.ok) { S.make = await r.json(); return; }
+    } catch (e) { /* fall back to the deployed copy */ }
+    try { const r = await fetch("data/make_status.json?_=" + Date.now(), { cache: "no-store" }); if (r.ok) S.make = await r.json(); } catch (e) { /* none yet */ }
   }
 
   function latestPerDirector(entries) {
@@ -110,7 +125,7 @@
     return MEDIA.key;
   }
 
-  async function loadVideo(sha) {
+  async function loadVideo(sha, type = "video/mp4") {
     if (MEDIA.urls[sha]) return MEDIA.urls[sha];
     if (!MEDIA.loading[sha]) MEDIA.loading[sha] = (async () => {
       const key = await mediaKey();
@@ -123,7 +138,7 @@
       try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(4, 16), additionalData: new TextEncoder().encode(sha) }, key, buf.slice(16)); }
       catch (x) { throw new Error("The preview could not be unlocked for this version."); }
       if (hex(await crypto.subtle.digest("SHA-256", plain)) !== sha) throw new Error("The preview does not match the version shown. It was not played.");
-      MEDIA.urls[sha] = URL.createObjectURL(new Blob([plain], { type: "video/mp4" }));
+      MEDIA.urls[sha] = URL.createObjectURL(new Blob([plain], { type }));
       return MEDIA.urls[sha];
     })().catch((x) => { delete MEDIA.loading[sha]; MEDIA.errors[sha] = x.message; throw x; });
     return MEDIA.loading[sha];
@@ -137,7 +152,7 @@
   }
 
   async function attachPlayers() {
-    const keep = new Set(latestPerDirector(S.entries).map((e) => e.sha256));
+    const keep = new Set(latestPerDirector(S.entries).flatMap((e) => [e.sha256, ...(((e.thumbnails || {}).variants) || []).map((v) => v.sha256)]));
     for (const [sha, url] of Object.entries(MEDIA.urls)) if (!keep.has(sha)) { URL.revokeObjectURL(url); delete MEDIA.urls[sha]; }
     if (!device()) return;
     for (const box of document.querySelectorAll(".player[data-sha]")) {
@@ -149,6 +164,12 @@
         msg.textContent = ""; box.classList.add("ready");
       } catch (x) { if (box.isConnected) { msg.textContent = x.message; box.classList.add("error"); } }
     }
+    for (const img of document.querySelectorAll("img.timg[data-tsha]")) {
+      const sha = img.dataset.tsha;
+      if (!/^[0-9a-f]{64}$/.test(sha) || img.src) continue;
+      try { const url = await loadVideo(sha, "image/jpeg"); if (img.isConnected) img.src = url; }
+      catch (x) { if (img.isConnected) img.closest(".thumb").classList.add("missing"); }
+    }
   }
   const anyPlaying = () => Array.from(document.querySelectorAll("video")).some((v) => !v.paused && !v.ended);
 
@@ -157,6 +178,37 @@
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   }
   const kindOf = (r) => (/^Director (approve_upload|reject|regenerate) /.exec(r.display_title) || [])[1];
+
+  function thumbPending(e) {
+    const p = pend(), k = keyOf(e) + "#thumb", mine = p[k], t = e.thumbnails || {};
+    if (!mine) return null;
+    if (Date.now() - mine.ts > PEND_MS || (t.chosen === mine.variant && t.chosen_by === "owner")) { delete p[k]; setPend(p); return null; }
+    return mine.variant;
+  }
+  const makeRuns = () => S.runs.filter((r) => /^Director make /.test(r.display_title || "")).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  function makePending() {
+    const p = pend(), mine = p.make, latest = makeRuns()[0];
+    if (!mine) return null;
+    if (Date.now() - mine.ts > PEND_MS || (latest && Date.parse(latest.created_at) >= mine.ts - 5000)) { delete p.make; setPend(p); return null; }
+    return mine;
+  }
+  function makeState() {
+    const latest = makeRuns()[0], mine = makePending(), last = S.make && S.make.last;
+    if (latest && latest.status !== "completed") return { kind: "busy", stage: latest.status === "queued" ? 0 : 1, run: latest };
+    if (mine) return { kind: "busy", stage: 0 };
+    const recent = (t) => t && Date.now() - Date.parse(t) < 2 * 86400000;
+    if (latest && ["failure", "timed_out", "cancelled"].includes(latest.conclusion) && recent(latest.created_at))
+      return { kind: "failed", run: latest, reason: last && last.status !== "ready" ? last.reason : "" };
+    if (last && last.status === "needs_attention" && recent(last.at)) return { kind: "attention", reason: last.reason };
+    return null;
+  }
+  function makeHtml(ms) {
+    if (!ms) return "";
+    const link = ms.run ? `<p class="hint"><a href="${esc(ms.run.html_url)}" target="_blank" rel="noopener noreferrer">Live progress on GitHub</a></p>` : "";
+    if (ms.kind === "busy") return `<div class="result busy" role="status"><strong>Making a new video.</strong>${stepsHtml("new_video", ms.stage)}${link}</div>`;
+    if (ms.kind === "failed") return `<div class="result bad" role="alert"><strong>The new video did not finish.</strong><p>${esc(ms.reason || "Nothing was published. Try again, or open the run for details.")}</p>${link}</div>`;
+    return `<div class="result warn"><strong>The last new video needs attention.</strong><p>${esc(ms.reason || "")}</p></div>`;
+  }
 
   /* What a card should show right now. */
   function stateOf(e) {
@@ -183,15 +235,62 @@
   function lostHtml(st) { return st.lostMsg ? `<div class="result bad" role="alert"><strong>That did not start.</strong><p>${esc(st.lostMsg)}</p></div>` : ""; }
   function ytLink(u) { return /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(u || "") ? u : ""; }
 
+  function qaHtml(e) {
+    const q = e.qa;
+    if (!q || q.verdict !== "needs_attention") return "";
+    return `<div class="result warn" role="note"><strong>Needs attention.</strong><p>The automatic quality check found problems. You can still watch it, regenerate it or approve it.</p>
+      <ul class="finds">${(q.findings || []).slice(0, 6).map((f) => `<li>${esc(f)}</li>`).join("")}</ul></div>`;
+  }
+
+  function thumbsHtml(e, k) {
+    const t = e.thumbnails, vs = ((t && t.variants) || []).filter((v) => /^[a-c]$/.test(v.id) && /^[0-9a-f]{64}$/.test(v.sha256));
+    if (!vs.length) return "";
+    const want = thumbPending(e), cur = want || t.chosen, judge = t.judge_pick || (t.chosen_by === "judge" ? t.chosen : ""), id = "th-" + esc(e.director);
+    const hint = want ? "Saving your pick…" : "Tap the thumbnail YouTube should use. " + (t.chosen_by === "owner" ? "Your pick is saved." : "The judge pick is used if you do nothing.");
+    return `<div class="thumbs-wrap"><div class="thumbs" role="group" aria-label="Thumbnail">${vs.map((v) => `<button type="button" class="thumb${v.id === cur ? " on" : ""}" data-act="thumbnail" data-key="${esc(k)}" data-variant="${esc(v.id)}" aria-pressed="${v.id === cur}" aria-describedby="${id}"${want ? " disabled" : ""}>
+      <img class="timg" data-tsha="${esc(v.sha256)}" alt="Thumbnail option ${esc(v.id.toUpperCase())}">${v.id === judge ? '<span class="badge">judge pick</span>' : ""}</button>`).join("")}</div>
+      <p class="hint" id="${id}">${esc(hint)}</p></div>`;
+  }
+
+  function whyHtml(e) {
+    const b = e.brief, q = e.qa, tr = e.trace_summary;
+    if (!b && !q && !tr) return "";
+    const srcs = ((b && b.sources) || []).filter((u) => /^https:\/\/[^\s"'<>]+$/.test(u) && !/^https:\/\/github\.com\//.test(u));
+    let h = `<details class="why" data-w="${esc(e.director)}" ${S.openWhy.has(e.director) ? "open" : ""}><summary>Why this video</summary>`;
+    if (b && b.angle) h += `<p class="desc"><strong>Angle:</strong> ${esc(b.angle)}</p>`;
+    if (srcs.length) h += `<p class="desc"><strong>Sources:</strong></p><ul class="srcs">${srcs.map((u) => `<li><a class="src" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https:\/\//, "").slice(0, 70))}</a></li>`).join("")}</ul>`;
+    if (q) {
+      const sc = Object.entries(q.scores || {}).map(([n, v]) => `${n.replace(/_/g, " ")} ${Math.round(v)}`).join(", ");
+      h += `<p class="desc"><strong>Quality check:</strong> ${esc({ pass: "passed", needs_attention: "needs attention", retry: "retrying" }[q.verdict] || q.verdict)}${sc ? " · " + esc(sc) : ""}</p>`;
+    }
+    if (tr) {
+      const ag = Object.entries(tr.agents || {}).map(([slot, a]) => `${slot.replace(/\./, " ")}: ${(a || []).join(", ")}`);
+      h += `<p class="desc"><strong>How this was made:</strong> ${esc(ag.join("; ") || "built-in steps")}</p>`;
+      if ((tr.degraded || []).length) h += `<p class="desc"><strong>Simplified steps:</strong> ${esc(tr.degraded.map((d) => d.replace(/^degraded:/, "")).join(", "))}</p>`;
+    }
+    return h + "</details>";
+  }
+
+  function moreHtml(e, k) {
+    const d = esc(e.director), opts = [
+      ["take_voice", "New voice", "Same script and plan, a new voice performance. Comes back as a new video to decide on."],
+      ["take_script", "New script", "Same topic and sources, a new script; voice and visuals are made again."],
+      ["new_topic", "New topic", "A different topic. This video stays here until you decide."],
+    ];
+    return `<details class="more" data-m="${d}" ${S.openMore.has(e.director) ? "open" : ""}><summary>More ways to regenerate</summary>${opts.map(([act, label, hint]) =>
+      `<div><button class="opt" data-act="${act}" data-key="${esc(k)}" aria-describedby="${act}-${d}">${esc(label)}</button><p class="hint" id="${act}-${d}">${esc(hint)}</p></div>`).join("")}</details>`;
+  }
+
   function cardHtml(e, st) {
     const m = e.meta || {}, name = NAMES[e.director] || e.director, vis = String(m.privacy || "public").toLowerCase();
     const chan = m.channel || "the channel", k = keyOf(e);
-    const pill = { busy: ["Working…", "busy"], uploaded: ["Uploaded", "ok"], rejected: ["Rejected", "bad"], uncertain: ["Check YouTube", "warn"], pending: [(e.generation || 1) > 1 ? "New version" : "Needs your decision", "warn"] }[st.kind];
+    const pill = { busy: ["Working…", "busy"], uploaded: ["Uploaded", "ok"], rejected: ["Rejected", "bad"], uncertain: ["Check YouTube", "warn"], pending: [(e.generation || 1) > 1 ? "New version" : (e.qa && e.qa.verdict === "needs_attention" ? "Needs attention" : "Needs your decision"), "warn"] }[st.kind];
     let h = `<article class="card" data-key="${esc(k)}" aria-labelledby="n-${esc(e.director)}"><div class="head"><h2 class="name" id="n-${esc(e.director)}">${esc(name)}</h2><span class="pill ${pill[1]}">${esc(pill[0])}</span></div>
       <div class="title">${esc(m.title || e.topic)}</div><div class="meta">${esc(e.duration)} seconds${(e.generation || 1) > 1 ? " · version " + esc(e.generation) : ""}</div>
       <div class="chips"><span class="chip">${esc(e.director === "stickman" ? "Stickman" : "Realistic")}</span><span class="chip">9:16 Vertical</span><span class="chip">Take ${esc(e.generation || 1)}</span></div>
       ${st.kind === "uploaded" ? "" : playerHtml(e, name)}
-      <details data-d="${esc(e.director)}" ${S.open.has(e.director) ? "open" : ""}><summary>Title, description and tags</summary><p class="desc">${esc(m.description || "")}</p><p class="desc">Tags: ${esc((m.tags || []).join(", "))}</p></details>`;
+      <details data-d="${esc(e.director)}" ${S.open.has(e.director) ? "open" : ""}><summary>Title, description and tags</summary><p class="desc">${esc(m.description || "")}</p><p class="desc">Tags: ${esc((m.tags || []).join(", "))}</p></details>
+      ${whyHtml(e)}`;
     if (st.kind === "busy") {
       h += `<div class="result busy" role="status"><strong>${esc({ approve_upload: "Approved. Uploading this video to YouTube.", reject: "Rejecting this version.", regenerate: "Making a fresh version." }[st.action] || "Working.")}</strong>${stepsHtml(st.action, st.stage)}${st.run ? `<p class="hint"><a href="${esc(st.run.html_url)}" target="_blank" rel="noopener noreferrer">Live progress on GitHub</a></p>` : ""}</div>`;
     } else if (st.kind === "uploaded") {
@@ -202,15 +301,16 @@
       h += `<div class="result warn"><strong>Check YouTube before doing anything else.</strong>${why}<p>This version is locked so it cannot be uploaded twice.</p></div>`;
     } else if (st.kind === "rejected") {
       h += lostHtml(st) + `<div class="result bad"><strong>Rejected.</strong> This version will not be uploaded.</div>
-        <div><button class="btn" data-act="regenerate" data-key="${esc(k)}" aria-describedby="rg-${esc(e.director)}"><span class="ico" aria-hidden="true">&#8635;</span> Regenerate</button><p class="hint" id="rg-${esc(e.director)}">Renders only ${esc(name)} again. It comes back as a new version waiting for your decision.</p></div>`;
+        <div><button class="btn" data-act="regenerate" data-key="${esc(k)}" aria-describedby="rg-${esc(e.director)}"><span class="ico" aria-hidden="true">&#8635;</span> Regenerate</button><p class="hint" id="rg-${esc(e.director)}">Renders only ${esc(name)} again. It comes back as a new version waiting for your decision.</p></div>${moreHtml(e, k)}`;
     } else {
       if (st.lostMsg) h += lostHtml(st);
       if (st.failed) { const why = failureText(st.failed, e); h += `<div class="result bad" id="f-${esc(e.director)}"><strong>That did not go through.</strong><p>${esc(why)}</p></div>`; }
       else if ((e.generation || 1) > 1) h += `<div class="result ok"><strong>Fresh version ready.</strong> Earlier decisions do not apply to it.</div>`;
+      h += qaHtml(e) + thumbsHtml(e, k);
       h += `<div><button class="btn approve" data-act="approve_upload" data-key="${esc(k)}" aria-describedby="ap-${esc(e.director)}">Approve &amp; upload</button>
         <p class="hint" id="ap-${esc(e.director)}"><strong>Uploads this exact video to YouTube as ${esc(vis.toUpperCase())} on ${esc(chan)} right away.</strong> No further confirmation.</p></div>
         <div class="row"><div><button class="btn reject" data-act="reject" data-key="${esc(k)}" aria-describedby="rj-${esc(e.director)}">Reject</button><p class="hint" id="rj-${esc(e.director)}">Never uploads this one.</p></div>
-        <div><button class="btn" data-act="regenerate" data-key="${esc(k)}" aria-describedby="rg-${esc(e.director)}"><span class="ico" aria-hidden="true">&#8635;</span> Regenerate</button><p class="hint" id="rg-${esc(e.director)}">Renders only this version again.</p></div></div>`;
+        <div><button class="btn" data-act="regenerate" data-key="${esc(k)}" aria-describedby="rg-${esc(e.director)}"><span class="ico" aria-hidden="true">&#8635;</span> Regenerate</button><p class="hint" id="rg-${esc(e.director)}">Renders only this version again.</p></div></div>${moreHtml(e, k)}`;
     }
     return h + "</article>";
   }
@@ -218,11 +318,15 @@
   async function draw(force) {
     const shown = latestPerDirector(S.entries), cards = $("cards");
     const states = shown.map((e) => [e, stateOf(e)]);
-    const sig = JSON.stringify([states.map(([e, s]) => [keyOf(e), e.status, s.kind, s.action, s.stage, s.failed && s.failed.id, s.lostMsg, e.notice && e.notice.run_id]), !!device()]);
+    const ms = makeState();
+    const sig = JSON.stringify([states.map(([e, s]) => [keyOf(e), e.status, s.kind, s.action, s.stage, s.failed && s.failed.id, s.lostMsg, e.notice && e.notice.run_id,
+      e.thumbnails && [e.thumbnails.chosen, e.thumbnails.chosen_by], thumbPending(e), e.qa && e.qa.verdict]), !!device(), ms && [ms.kind, ms.stage, ms.run && ms.run.id]]);
     if (sig === S.sig) return;
     if (anyPlaying() && !force) { S.deferred = true; return; } // never interrupt the owner while a preview plays
     S.sig = sig; S.deferred = false;
     cards.setAttribute("aria-busy", "false");
+    const mk = $("make");
+    mk.hidden = !ms; mk.innerHTML = makeHtml(ms);
     cards.innerHTML = shown.length ? states.map(([e, s]) => cardHtml(e, s)).join("") : `<p class="empty">No previews are waiting.</p>`;
     const needSetup = shown.length && !device() && states.some(([, s]) => s.kind === "pending" || s.kind === "rejected");
     const setup = $("setup");
@@ -236,10 +340,17 @@
     attachPlayers();
   }
 
-  async function dispatch(e, action) {
-    const inputs = action === "regenerate"
-      ? { director: e.director, job_id: e.job_id, video_sha256: e.sha256, generation: String(e.generation || 1) }
-      : { decision: action, director: e.director, job_id: e.job_id, video_sha256: e.sha256 };
+  function inputsFor(e, action, extra) {
+    if (action === "regenerate") return { director: e.director, job_id: e.job_id, video_sha256: e.sha256, generation: String(e.generation || 1) };
+    if (action === "thumbnail") return { director: e.director, job_id: e.job_id, video_sha256: e.sha256, variant: extra.variant };
+    if (action === "take_voice" || action === "take_script") return { mode: "new_take", parent_job: e.job_id, take: action === "take_voice" ? "voice" : "script", language: "en" };
+    if (action === "new_topic") return { mode: "new_video", language: "en" };
+    if (action === "new_video") return { mode: "new_video", language: extra.language, niche: extra.niche, topic: extra.topic };
+    return { decision: action, director: e.director, job_id: e.job_id, video_sha256: e.sha256 };
+  }
+
+  async function dispatch(e, action, extra = {}) {
+    const inputs = inputsFor(e, action, extra);
     const r = await gh(`/repos/${repo()}/actions/workflows/${WORKFLOW[action]}/dispatches`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: "main", inputs }),
     });
@@ -255,15 +366,17 @@
     const e = S.entries.find((x) => keyOf(x) === b.dataset.key), action = b.dataset.act;
     if (!e) return;
     if (!device()) { const s = $("setup"); s.hidden = false; s.scrollIntoView({ block: "center" }); s.querySelector("a") && s.querySelector("a").focus(); return; }
-    const p = pend(), k = keyOf(e);
-    if (p[k]) return; // repeated tap: one decision per version
+    const k = keyOf(e), pk = action === "thumbnail" ? k + "#thumb" : MAKE_ACTS.has(action) ? "make" : k;
+    if (pk === "make" ? makePending() : pk !== k ? thumbPending(e) : pend()[k]) return; // repeated tap: one request at a time
+    if (action === "thumbnail" && !/^[a-c]$/.test(b.dataset.variant || "")) return;
+    const p = pend();
     b.disabled = true;
-    p[k] = { action, ts: Date.now() };
+    p[pk] = { action, ts: Date.now(), variant: b.dataset.variant };
     setPend(p);
     S.sig = ""; draw(true);
-    try { await dispatch(e, action); }
+    try { await dispatch(e, action, { variant: b.dataset.variant }); }
     catch (x) {
-      const q = pend(); delete q[k]; setPend(q);
+      const q = pend(); delete q[pk]; setPend(q);
       S.sig = ""; await draw(true);
       const card = document.querySelector(`[data-key="${CSS.escape(k)}"]`);
       if (card) card.insertAdjacentHTML("afterbegin", `<div class="result bad" role="alert">${esc(x.message)}</div>`);
@@ -278,7 +391,7 @@
     try {
       const m = await loadManifest();
       S.entries = m.entries || [];
-      await loadRuns();
+      await Promise.all([loadRuns(), loadMakeStatus()]);
       await draw();
     } catch (x) {
       $("cards").setAttribute("aria-busy", "false");
@@ -341,7 +454,29 @@
     }, 90);
   }, { passive: true });
 
-  document.addEventListener("toggle", (ev) => { const d = ev.target; if (d.tagName === "DETAILS" && d.dataset.d) { d.open ? S.open.add(d.dataset.d) : S.open.delete(d.dataset.d); } }, true);
+  document.addEventListener("toggle", (ev) => {
+    const d = ev.target;
+    if (d.tagName !== "DETAILS") return;
+    for (const [attr, set] of [["d", S.open], ["w", S.openWhy], ["m", S.openMore]]) if (d.dataset[attr]) { d.open ? set.add(d.dataset[attr]) : set.delete(d.dataset[attr]); }
+  }, true);
+
+  /* ---------- New video sheet: dispatches director-make.yml; empty fields = the channel picks ("surprise me") ---------- */
+  function sheet(open) { $("sheet").hidden = !open; $("new-video").setAttribute("aria-expanded", String(open)); if (open) $("nv-topic").focus(); }
+  $("new-video").addEventListener("click", () => sheet($("sheet").hidden));
+  $("nv-cancel").addEventListener("click", () => sheet(false));
+  $("nv-send").addEventListener("click", async () => {
+    const msg = $("nv-msg");
+    if (!device()) { sheet(false); const s = $("setup"); s.hidden = false; s.innerHTML = `<p><strong>One-time setup.</strong> Let this device send your decisions. You only do this once.</p><a class="btn approve" href="authorize.html">Authorize this device</a>`; return; }
+    if (makePending()) { msg.textContent = "A new video was just requested. Wait for it to start."; return; }
+    const topic = $("nv-topic").value.replace(/\s+/g, " ").trim().slice(0, 70), niche = $("nv-niche").value.toLowerCase().replace(/[^a-z_]/g, "").slice(0, 30);
+    const language = $("nv-lang").value === "hi" ? "hi" : "en";
+    const p = pend(); p.make = { action: "new_video", ts: Date.now() }; setPend(p);
+    $("nv-send").disabled = true;
+    try { await dispatch(null, "new_video", { topic, niche, language }); msg.textContent = ""; sheet(false); $("nv-topic").value = ""; $("nv-niche").value = ""; }
+    catch (x) { const q = pend(); delete q.make; setPend(q); msg.textContent = x.message; }
+    finally { $("nv-send").disabled = false; }
+    S.sig = ""; draw(true); schedule(1500);
+  });
   document.addEventListener("click", onTap);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
   $("refresh").addEventListener("click", () => { S.sig = ""; tick(); });

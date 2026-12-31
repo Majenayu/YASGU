@@ -110,3 +110,28 @@ details[open] summary::after{content:"\25B4"}
 .player.error .player-msg{color:#ffd0d0;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,10,10,.92)}
 .player:not(.ready) video{visibility:hidden}
 .tabs[hidden]{display:none}
+
+/* plan.md 9: new video, regenerate menu, thumbnail picker, why panel, needs attention */
+.newrow{max-width:1040px;margin:0 auto 12px;display:flex;justify-content:flex-end}
+.btn.new{width:auto;padding:0 20px;border-color:var(--accent);color:var(--accent)}
+.sheet{max-width:1040px;margin:0 auto 14px;padding:14px;border-radius:var(--r);border:1px solid var(--accent);background:var(--card);display:grid;gap:8px}
+.sheet[hidden],.make[hidden]{display:none}
+.sheet-title{margin:0 0 4px}
+.sheet label{font-size:.85rem;color:var(--muted);font-weight:600}
+.sheet input,.sheet select{width:100%;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+.sbtn,.opt{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card2);color:var(--text);font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
+.sbtn.primary{background:linear-gradient(180deg,var(--accent),var(--accent-d));border-color:var(--accent);color:var(--accent-t)}
+.sbtn[disabled],.opt[disabled]{opacity:.45;cursor:not-allowed}
+.sbtn:focus-visible,.opt:focus-visible,.thumb:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.make{max-width:1040px;margin:0 auto 14px}
+.more{display:grid;gap:8px}
+.more>div{margin-top:8px}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.thumb{position:relative;min-height:48px;padding:0;border-radius:10px;border:2px solid var(--line);background:#000;overflow:hidden;cursor:pointer;aspect-ratio:16/9}
+.thumb.on{border-color:var(--accent);box-shadow:0 0 14px var(--glow)}
+.thumb.missing{opacity:.5}
+.thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.thumb img:not([src]){visibility:hidden}
+.badge{position:absolute;left:4px;top:4px;padding:2px 6px;border-radius:6px;font-size:.7rem;font-weight:700;background:var(--accent);color:var(--accent-t)}
+.finds,.srcs{margin:6px 0 0;padding-left:1.1rem;display:grid;gap:4px;font-size:.88rem}
+.srcs a{color:var(--accent);word-break:break-all}
