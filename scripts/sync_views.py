@@ -27,6 +27,11 @@ def main():
     except Exception as e:
         print(f"ERROR: {type(e).__name__}: {e}")
         return 1
+    try:  # Memory brain: views at 48 h and 7 d feed the style bandit (plan.md 6.9)
+        from pipeline.brains import memory
+        res["memory_updated"] = memory.update_views(queue.list_items())
+    except Exception as e:  # noqa: BLE001
+        print(f"memory update skipped: {type(e).__name__}")
     export_dashboard_data.export_all()
     print(json.dumps(res, ensure_ascii=False))
     return 0

@@ -440,7 +440,8 @@ def build_for(ctx, job, director, concept_, sb, language="en", ocr_fn=ocr, frame
     sources += [(f"t{t}", grab(video, t)) for t in times]
     ctx.record(brain="thumbnail", slot="frame_scout", agent="frame_scout", provider="local", status="ok",
                note=f"{director}: {[s for s, _ in sources]}")
-    layouts = ["center_object" if sources[0][0] == "hero" else "subject_right", "subject_left", "subject_right"]
+    first = concept_.get("layout") if concept_.get("layout") in LAYOUTS else "subject_right"
+    layouts = ["center_object" if sources[0][0] == "hero" else first, "subject_left" if first != "subject_left" else "subject_right", first]
     variants, ocr_used = [], False
     for i, (_, frame) in enumerate(sources[:3]):
         vid = "abc"[i]
@@ -488,11 +489,14 @@ def for_render(job_dir, director, video_sha256):
     return art if art and art.get("video_sha256") == video_sha256 else None
 
 
-def after_render(ctx, job, brief=None, script=None, story=None, cfg=None, router=None, only=None, feedback=None, **tools):
+def after_render(ctx, job, brief=None, script=None, story=None, cfg=None, router=None, only=None, feedback=None, styles=None,
+                 title_exemplars=None, **tools):
     sb = json.loads((ctx.job_dir / "storyboard.json").read_text(encoding="utf-8"))
     language = (script or {}).get("language") or sb.get("language") or "en"
     title = (script or {}).get("title_working")
     c = concept(ctx, brief, script, cfg=cfg, router=router, title=title)
+    if styles and styles.get("thumb_layout") in LAYOUTS:  # Memory brain's style_bandit choice
+        c = {**c, "layout": styles["thumb_layout"]}
     done = load(ctx.job_dir)
     attempts = getattr(ctx, "thumbnail_attempts", {})
     ctx.thumbnail_attempts = attempts

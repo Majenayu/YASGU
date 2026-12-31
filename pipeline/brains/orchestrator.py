@@ -48,11 +48,15 @@ def make_job(inputs, router=None, cfg=None, getter=None, probe=None, used=None, 
         brief = run_brain(ctx, Brain("strategist", lambda c, i: strategist.build(c, i, agents={"router": router}, getter=getter,
                                                                                  probe=probe, used=used),
                                      strategist.BRAIN.validate), st_in)
+        from pipeline.brains import memory
+        records = memory.load()
+        styles = memory.styles_for(ctx, records)
         writer_brief = brief
         if inputs.get("take") == "script" and len(brief["hooks"]) > 1:  # a new script take opens with another hook
             writer_brief = {**brief, "hooks": brief["hooks"][1:] + brief["hooks"][:1]}
         script = run_brain(ctx, Brain("writer", lambda c, i: writer.build(c, i, router=router), writer.BRAIN.validate),
-                           {"brief": writer_brief, "words_per_second": (cfg.get("voice") or {}).get("words_per_second")})
+                           {"brief": writer_brief, "words_per_second": (cfg.get("voice") or {}).get("words_per_second"),
+                            "hook_style": styles["hook"], "exemplars": memory.exemplars("hook", records)})
         story = run_brain(ctx, Brain("planner", lambda c, i: planner.build(c, i, router=router), planner.BRAIN.validate),
                           {"brief": brief, "script": script})
         narration = None
@@ -66,8 +70,9 @@ def make_job(inputs, router=None, cfg=None, getter=None, probe=None, used=None, 
             ctx.flag("degraded:visuals.realistic_footage")
         extra = {"tts": tts} if tts and narration is None else {}
         job = previews.create_job_from_story(story, directors, narration=narration, job_id=inputs["job_id"], **extra, **kw)
-        extras = {"mode": inputs.get("mode"), "parent_job_id": inputs.get("parent_job"), "brief": public_brief(brief)}
-        common = {"brief": brief, "script": script, "story": story, "cfg": cfg, "router": router}
+        extras = {"mode": inputs.get("mode"), "parent_job_id": inputs.get("parent_job"), "brief": public_brief(brief), "styles": styles}
+        common = {"brief": brief, "script": script, "story": story, "cfg": cfg, "router": router, "styles": styles,
+                  "title_exemplars": memory.exemplars("title", records)}
         for name in ("thumbnail", "packaging"):
             mod = _optional(name)
             if mod is not None and hasattr(mod, "after_render"):
