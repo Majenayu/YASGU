@@ -3,10 +3,16 @@
   "slots": {
     "strategist.candidates": {"required": true, "mode": "collect", "agents": ["wikipedia_feed", "hackernews", "llm_brainstorm", "own_analytics"]},
     "strategist.select": {"required": true, "agents": ["llm_editor", "rubric_scorer", "topic_bank"]},
-    "writer.draft": {"required": true, "agents": ["llm_scriptwriter"]},
+    "writer.draft": {"required": true, "agents": ["llm_scriptwriter", "fact_scriptwriter"]},
     "voice.synthesis": {"required": true, "agents": ["edge_tts", "kokoro", "indic_parler"]},
     "voice.alignment": {"required": true, "agents": ["engine_native", "faster_whisper"]},
     "thumbnail.concept": {"required": false, "agents": ["llm_concept", "rule_concept"]}
   },
-  "models": {}
+  "llm": {"order": ["groq", "gemini", "openrouter", "cloudflare"]},
+  "models": {},
+  "director": {"languages": ["en"], "default_seconds": 30},
+  "strategist": {"niches": ["facts"], "dedupe_jaccard": 0.6, "footage_probe_threshold": 6},
+  "packaging": {"shorts_suffix": true, "max_title_chars": 60},
+  "voice": {"lufs": -14.0, "true_peak_db": -1.5, "words_per_second": {"en": 2.6, "hi": 2.4}},
+  "notify": {"channel": "ntfy"}
 }

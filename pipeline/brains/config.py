@@ -23,9 +23,13 @@ def check(cfg):
     problems = []
     if not isinstance(cfg, dict):
         raise ConfigError("brains.json must be an object")
-    extra = set(cfg) - {"limits", "slots", "models"}
+    SECTIONS = {"director", "strategist", "writer", "voice", "visuals", "thumbnail", "packaging", "critic", "memory", "notify"}
+    extra = set(cfg) - {"limits", "slots", "models", "llm"} - SECTIONS
     if extra:
         problems.append(f"unknown top-level keys {sorted(extra)}")
+    for k in SECTIONS & set(cfg):
+        if not isinstance(cfg[k], dict):
+            problems.append(f"{k} must be an object")
     limits = cfg.get("limits") or {}
     for k in sorted(set(limits) - LIMIT_KEYS):
         problems.append(f"unknown limit {k!r}")
@@ -53,13 +57,17 @@ def check(cfg):
             problems.append(f"slot {name!r}: required must be true or false")
         if s.get("mode", "first_success") not in MODES:
             problems.append(f"slot {name!r}: mode must be one of {MODES}")
+    llm = cfg.get("llm") or {}
+    if not isinstance(llm, dict) or not all(isinstance(x, str) for x in llm.get("order", [])):
+        problems.append("llm.order must be a list of provider names")
     if not isinstance(cfg.get("models", {}), dict):
         problems.append("models must be an object")
     if problems:
         raise ConfigError("; ".join(problems))
     out = {"limits": {"job_minutes": 45, "llm_calls_per_job": 60, "critic_reroutes_per_brain": 2, **limits},
            "slots": {n: {"required": True, "mode": "first_success", "retries": 2, **s} for n, s in slots.items()},
-           "models": dict(cfg.get("models") or {})}
+           "models": dict(cfg.get("models") or {}), "llm": dict(cfg.get("llm") or {}),
+           **{k: dict(cfg[k]) for k in SECTIONS & set(cfg)}}
     return out
 
 
