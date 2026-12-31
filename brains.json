@@ -14,5 +14,6 @@
   "strategist": {"niches": ["facts"], "dedupe_jaccard": 0.6, "footage_probe_threshold": 6},
   "packaging": {"shorts_suffix": true, "max_title_chars": 60},
   "voice": {"lufs": -14.0, "true_peak_db": -1.5, "words_per_second": {"en": 2.6, "hi": 2.4}},
+  "visuals": {"providers": ["commons", "pixabay", "pexels"], "pexels_license_verified": false, "scene_card": true, "avoid_recent": true},
   "notify": {"channel": "ntfy"}
 }

@@ -139,4 +139,113 @@ function object_zoom(S) {
   stickFigure(ctx, 180, FLOOR - 10, 1.0, since('zoom') >= 0 ? 'wow' : 'idle', T);
 }
 
-module.exports = { reaction, explain_board, object_zoom, PROPS, _helpers: { background, text, stickFigure, prop, board, appear, words, visual, INK, FLOOR } };
+function compare(S) {
+  const { ctx, T, since } = S;
+  background(ctx, S, '#fff4d6', '#ffe3b0');
+  const v = visual(S), w = words(S, 6);
+  const left = v.left || w[0] || 'this', right = v.right || w[w.length - 1] || 'that';
+  for (const [side, x, id, col] of [[left, 290, 'left', '#4a7bd0'], [right, 790, 'right', '#ec7a45']]) {
+    const k = since(id) >= 0 ? clamp(appear(S, id), 0, 1.2) : (S.t > 0.3 ? 1 : 0);
+    if (k <= 0) continue;
+    ctx.save(); ctx.translate(x, 620); ctx.scale(k, k);
+    ctx.fillStyle = col; ctx.strokeStyle = INK; ctx.lineWidth = 8; roundRect(ctx, -220, -220, 440, 440, 30); ctx.fill(); ctx.stroke();
+    text(ctx, String(side).toUpperCase(), 0, 0, 60, { color: '#fff', maxW: 380, maxLines: 3 });
+    ctx.restore();
+  }
+  const kv = appear(S, 'vs');
+  if (kv > 0) { ctx.save(); ctx.translate(540, 620); ctx.scale(kv, kv); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 80, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.stroke(); text(ctx, 'VS', 0, 4, 64); ctx.restore(); }
+  const sw = since('winner');
+  if (sw >= 0) { const x = (v.winner === 'left' ? 290 : 790); ctx.fillStyle = '#ffc933'; star(ctx, x, 360 - Math.min(sw, 0.5) * 60, 70, T * 2); }
+  stickFigure(ctx, 540, FLOOR - 10, 1.1, sw >= 0 ? 'wow' : 'point', T);
+}
+
+function list_reveal(S) {
+  const { ctx, T } = S;
+  background(ctx, S, '#eafaf1', '#cfeedd');
+  const v = visual(S);
+  const items = (v.items && v.items.length ? v.items : (v.bullets || [])).slice(0, 4);
+  const shown = items.length ? items : [words(S, 3).join(' ')];
+  text(ctx, (v.title || words(S, 4).join(' ')).toUpperCase(), 540, 200, 64, { maxW: 920, maxLines: 2 });
+  shown.forEach((it, i) => {
+    const k = S.since(`item${i + 1}`) >= 0 ? clamp(appear(S, `item${i + 1}`), 0, 1) : (S.t > 0.4 + i * 0.6 ? 1 : 0);
+    if (k <= 0) return;
+    const y = 400 + i * 190;
+    ctx.save(); ctx.globalAlpha = k; ctx.translate(lerp(200, 0, k), 0);
+    ctx.fillStyle = '#35c47a'; ctx.beginPath(); ctx.arc(170, y, 60, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.stroke();
+    text(ctx, String(i + 1), 170, y + 4, 64, { color: '#fff' });
+    text(ctx, it, 260, y, 52, { align: 'left', maxW: 740, maxLines: 2 });
+    ctx.restore();
+  });
+  stickFigure(ctx, 900, FLOOR - 10, 1.0, 'point', T);
+}
+
+function timeline_(S) {
+  const { ctx, T } = S;
+  background(ctx, S, '#f1f4ff', '#dde3fb');
+  const v = visual(S);
+  const marks = (v.items && v.items.length ? v.items : (v.bullets || words(S, 8).filter((_, i) => i % 2 === 0))).slice(0, 4);
+  const y = 760;
+  const prog = clamp(S.t / Math.max(0.5, (S.scene.end - S.scene.start) * 0.8), 0, 1);
+  ctx.strokeStyle = INK; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(120, y); ctx.lineTo(120 + 840 * easeOut(prog), y); ctx.stroke();
+  marks.forEach((m, i) => {
+    const x = 160 + i * (760 / Math.max(1, marks.length - 1 || 1));
+    const k = S.since(`t${i + 1}`) >= 0 ? clamp(appear(S, `t${i + 1}`), 0, 1) : (prog * marks.length > i ? 1 : 0);
+    if (k <= 0) return;
+    ctx.fillStyle = '#ec7a45'; ctx.beginPath(); ctx.arc(x, y, 34 * k, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    text(ctx, m, x, y + (i % 2 ? 140 : -140), 44, { maxW: 260, maxLines: 2 });
+  });
+  stickFigure(ctx, 540, FLOOR - 10, 1.0, 'idle', T);
+}
+
+function chart_bar(S) {
+  const { ctx, T } = S;
+  background(ctx, S, '#fdf2ff', '#f0d9f7');
+  const v = visual(S);
+  const vals = (v.values && v.values.length ? v.values : [3, 5, 8]).slice(0, 3).map(Number);
+  const labels = (v.items || v.bullets || ['A', 'B', 'C']).slice(0, 3);
+  const max = Math.max(...vals, 1);
+  ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(140, 1050); ctx.lineTo(960, 1050); ctx.stroke();
+  vals.forEach((val, i) => {
+    const s = S.since(`bar${i + 1}`);
+    const grow = s >= 0 ? easeOut(clamp(s / 0.8, 0, 1)) : easeOut(clamp((S.t - i * 0.4) / 0.8, 0, 1));
+    const h = 700 * (val / max) * grow, x = 220 + i * 260;
+    ctx.fillStyle = ['#4a7bd0', '#35c47a', '#ec7a45'][i]; roundRect(ctx, x, 1050 - h, 180, h, 16); ctx.fill(); ctx.stroke();
+    if (grow > 0.9) text(ctx, String(labels[i] || ''), x + 90, 1110, 40, { maxW: 240, maxLines: 2 });
+  });
+  text(ctx, (v.title || words(S, 4).join(' ')).toUpperCase(), 540, 220, 60, { maxW: 920, maxLines: 2 });
+}
+
+function story_scene(S) {
+  const { ctx, T, since } = S;
+  const v = visual(S), place = v.place || 'street';
+  const sky = { street: ['#cfe8ff', '#f7fbff'], kitchen: ['#fff1de', '#fbdcc0'], space: ['#0b1030', '#1b2560'] }[place] || ['#cfe8ff', '#f7fbff'];
+  background(ctx, S, sky[0], sky[1]);
+  if (place === 'space') { ctx.fillStyle = '#fff'; for (let i = 0; i < 40; i++) ctx.fillRect((i * 263) % S.W, (i * 151) % 1100, 4, 4); }
+  if (place === 'street') { ctx.fillStyle = '#9aa3c7'; for (let i = 0; i < 4; i++) roundRect(ctx, 40 + i * 270, 600 - (i % 2) * 120, 220, 650 + (i % 2) * 120, 10), ctx.fill(); }
+  if (place === 'kitchen') { ctx.fillStyle = '#8a5a3a'; roundRect(ctx, 80, 980, 920, 40, 10); ctx.fill(); }
+  const enter = since('enter') >= 0 ? easeOut(clamp(since('enter') / 0.6, 0, 1)) : clamp(S.t / 0.6, 0, 1);
+  stickFigure(ctx, lerp(-150, 380, enter), FLOOR - 10, 1.4, since('react') >= 0 ? 'wow' : since('act') >= 0 ? 'point' : 'idle', T);
+  if (v.prop) prop(ctx, PROPS.includes(v.prop) ? v.prop : 'book', 760, 820, since('act') >= 0 ? 1 : 0.8, T);
+}
+
+function cta_wave(S) {
+  const { ctx, T, since } = S;
+  background(ctx, S, '#fff1de', '#ffd6b8');
+  stickFigure(ctx, 540, FLOOR - 10, 1.8, 'wave', T);
+  const k = since('name') >= 0 ? appear(S, 'name') : clamp(S.t / 0.5, 0, 1);
+  ctx.save(); ctx.globalAlpha = clamp(k, 0, 1); text(ctx, (visual(S).label || 'awesomecontents').toString(), 540, 360, 84, { color: '#ec3a64', maxW: 960, maxLines: 1 }); ctx.restore();
+  for (let i = 0; i < 6; i++) { const a = T * 1.5 + i; ctx.fillStyle = '#ffb347'; star(ctx, 540 + Math.cos(a) * 380, 600 + Math.sin(a) * 120, 16, a); }
+}
+
+function thumb_hero(S) {
+  // Thumbnail hero frame (T-15): one big expressive mascot, one prop, flat bright background.
+  const { ctx, T } = S;
+  const v = visual(S);
+  ctx.fillStyle = v.bg || '#ffb000'; ctx.fillRect(0, 0, S.W, S.H);
+  stickFigure(ctx, 360, 1500, 2.6, 'wow', T);
+  drawBram(ctx, { x: 820, y: 1500, scale: 2.0, t: T, hop: 40, squash: 0, armL: 150, armR: 150, mood: 'love' }, { ink: INK, brain: '#f4a6c0', brainDark: '#d9769b' });
+  if (v.prop) prop(ctx, PROPS.includes(v.prop) ? v.prop : 'book', 760, 700, 1.4, T);
+}
+
+module.exports = { reaction, explain_board, object_zoom, compare, list_reveal, timeline: timeline_, chart_bar, story_scene, cta_wave, thumb_hero,
+  PROPS, _helpers: { background, text, stickFigure, prop, board, appear, words, visual, INK, FLOOR } };

@@ -21,3 +21,5 @@ Also chosen while building:
 - Loudness target **-14 LUFS**, true peak **-1.5 dBTP** (plan's starting values, marked unverified).
 - Thumbnail OCR check uses **pytesseract** when installed; if it is missing the legibility check falls back to text-size
   and contrast rules and records `ocr: unavailable`.
+- Footage providers: Commons, then Pixabay (rules verified), then Pexels. **Pexels stays off** (`visuals.pexels_license_verified: false`) because its docs and licence page returned 403 to our checks; the owner turns it on after reading https://www.pexels.com/license/. Both need their API key secret.
+- A scene with no licensed clip becomes an original stickman card (`visuals.scene_card: true`), labelled `original_motion_graphic` in the credits.
