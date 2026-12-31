@@ -2,7 +2,7 @@ name: Real footage preview
 on:
   push:
     branches: [developer]
-    paths: ["scripts/footage_preview.py", ".github/workflows/footage.yml"]
+    paths: ["scripts/footage_preview.py", "scripts/orbit_lights.py", ".github/workflows/footage.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,11 +23,12 @@ jobs:
           for file in kokoro-v1.0.int8.onnx voices-v1.0.bin; do
             curl -fsSL --retry 2 "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$file" -o "models/$file"
           done
-          python -m scripts.footage_preview
+          python -m scripts.orbit_lights
       - uses: actions/upload-artifact@v4
         with:
-          name: real-footage
+          name: orbit-lights-2026-12-31
           path: |
-            output/real-footage/final.mp4
-            output/real-footage/captions.srt
-            output/real-footage/credits.txt
+            output/2026-12-31-orbit-lights/final.mp4
+            output/2026-12-31-orbit-lights/captions.srt
+            output/2026-12-31-orbit-lights/credits.txt
+            output/2026-12-31-orbit-lights/thumbnail.jpg

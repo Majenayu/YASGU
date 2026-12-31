@@ -32,7 +32,8 @@ def timestamp(seconds):
     return f"{t//3600000:02}:{t//60000%60:02}:{t//1000%60:02},{t%1000:03}"
 
 
-def main(folder, models):
+def main(folder, models, *, shots=SHOTS, hosts=(BASE,MIRROR), title="One Sun. Two wavelengths.",
+         credit_label="NASA / SDO   •   June 18\\, 2015", rights=None):
     if json.loads(Path("data/kill_switch.json").read_text())["on"]:
         raise SystemExit("Production paused")
     folder.mkdir(parents=True,exist_ok=True)
@@ -40,10 +41,10 @@ def main(folder, models):
     parts=[]
     elapsed=0
     subs=[]
-    for index,(source,position,lines) in enumerate(SHOTS):
+    for index,(source,position,lines) in enumerate(shots):
         recording=folder/source
         if not recording.exists():
-            for host in (BASE,MIRROR):
+            for host in hosts:
                 result=subprocess.run(["curl","-fsSL","--retry","2","-o",str(recording),host+source])
                 if result.returncode==0:
                     break
@@ -73,14 +74,14 @@ def main(folder, models):
         parts.append(f"file '{clip.name}'")
     (folder/"cuts.txt").write_text("\n".join(parts))
     (folder/"captions.srt").write_text("\n".join(subs))
-    heading="drawtext=text='One Sun. Two wavelengths.':fontsize=60:fontcolor=white:x=(w-tw)/2:y=430"
-    credits="drawtext=text='NASA / SDO   •   June 18, 2015':fontsize=32:fontcolor=white:x=(w-tw)/2:y=1350".replace("18,","18\\,")
+    heading=f"drawtext=text='{title}':fontsize=60:fontcolor=white:x=(w-tw)/2:y=430"
+    credits=f"drawtext=text='{credit_label}':fontsize=32:fontcolor=white:x=(w-tw)/2:y=1350"
     filters=heading+","+credits+",subtitles=captions.srt:force_style='FontName=DejaVu Sans,FontSize=12,MarginV=42,Outline=1'"
     subprocess.run(["ffmpeg","-v","error","-y","-f","concat","-safe","1","-i","cuts.txt","-vf",filters,
         "-af","highpass=f=65,loudnorm=I=-16:TP=-2:LRA=8","-c:v","libx264","-preset","veryfast","-c:a","aac",
         "-b:a","160k","-ar","48000","-movflags","+faststart","final.mp4"],cwd=folder,check=True)
     run("ffmpeg","-v","error","-xerror","-i",folder/"final.mp4","-f","null","-")
-    (folder/"credits.txt").write_text("Tom Bridgman / NASA GSFC / SDO. https://svs.gsfc.nasa.gov/4323/\nNarration: Kokoro-82M, af_heart.\n")
+    (folder/"credits.txt").write_text(rights or "Tom Bridgman / NASA GSFC / SDO. https://svs.gsfc.nasa.gov/4323/\nNarration: Kokoro-82M, af_heart.\n")
 
 
 if __name__=="__main__":
