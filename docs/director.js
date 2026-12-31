@@ -24,7 +24,7 @@
   };
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const S = { entries: [], runs: [], open: new Set(), openWhy: new Set(), openMore: new Set(), sig: "", fetching: false, deferred: false, active: 0, lost: {}, make: null };
+  const S = { entries: [], runs: [], open: new Set(), openWhy: new Set(), openMore: new Set(), sig: "", fetching: false, deferred: false, active: 0, lost: {}, make: null, health: null };
 
   function repo() {
     const m = /^([^.]+)\.github\.io$/.exec(location.hostname), seg = location.pathname.split("/")[1];
@@ -66,6 +66,27 @@
     const r = await fetch("data/previews.json?_=" + Date.now(), { cache: "no-store" });
     if (!r.ok) throw new Error("Could not load the previews.");
     return r.json();
+  }
+
+  async function loadHealth() {
+    try {
+      const r = await gh(`/repos/${repo()}/contents/docs/data/health.json?ref=main`, { headers: { Accept: "application/vnd.github.raw+json" } });
+      if (r.ok) { S.health = await r.json(); return; }
+    } catch (e) { /* fall back to the deployed copy */ }
+    try { const r = await fetch("data/health.json?_=" + Date.now(), { cache: "no-store" }); if (r.ok) S.health = await r.json(); } catch (e) { /* none yet */ }
+  }
+
+  /* System strip (T-20): the daily health check, names and ok / down / off only. */
+  const SYS_NAMES = { groq: "Groq", gemini: "Gemini", openrouter: "OpenRouter", cloudflare: "Cloudflare", edge_tts: "Voice (Edge)", commons: "Wikimedia Commons", "configured models": "Configured models" };
+  function systemHtml(h) {
+    const items = ((h && h.items) || []).filter((i) => ["ok", "down", "off"].includes(i.state));
+    if (!items.length) return "";
+    const down = items.filter((i) => i.state === "down");
+    const when = h.time ? new Date(h.time).toLocaleString() : "";
+    return `<details class="sys ${down.length ? "red" : "green"}"><summary><span class="sdot ${down.length ? "down" : "ok"}" aria-hidden="true"></span>${down.length
+      ? esc("System: " + down.map((i) => SYS_NAMES[i.name] || i.name).join(", ") + " not working") : "System: all working"}</summary>
+      <ul class="sys-items">${items.map((i) => `<li class="${esc(i.state)}"><span class="sdot ${esc(i.state)}" aria-hidden="true"></span>${esc(SYS_NAMES[i.name] || i.name)}: ${esc({ ok: "working", down: "not working", off: "not set up" }[i.state])}</li>`).join("")}</ul>
+      <p class="hint">Checked ${esc(when)}.</p></details>`;
   }
 
   async function loadMakeStatus() {
@@ -320,13 +341,16 @@
     const states = shown.map((e) => [e, stateOf(e)]);
     const ms = makeState();
     const sig = JSON.stringify([states.map(([e, s]) => [keyOf(e), e.status, s.kind, s.action, s.stage, s.failed && s.failed.id, s.lostMsg, e.notice && e.notice.run_id,
-      e.thumbnails && [e.thumbnails.chosen, e.thumbnails.chosen_by], thumbPending(e), e.qa && e.qa.verdict]), !!device(), ms && [ms.kind, ms.stage, ms.run && ms.run.id]]);
+      e.thumbnails && [e.thumbnails.chosen, e.thumbnails.chosen_by], thumbPending(e), e.qa && e.qa.verdict]), !!device(), ms && [ms.kind, ms.stage, ms.run && ms.run.id], S.health && S.health.time]);
     if (sig === S.sig) return;
     if (anyPlaying() && !force) { S.deferred = true; return; } // never interrupt the owner while a preview plays
     S.sig = sig; S.deferred = false;
     cards.setAttribute("aria-busy", "false");
     const mk = $("make");
     mk.hidden = !ms; mk.innerHTML = makeHtml(ms);
+    const sysHtml = systemHtml(S.health), sy = $("system");
+    if (sy.dataset.h !== sysHtml) { const open = sy.querySelector("details") && sy.querySelector("details").open; sy.innerHTML = sysHtml; sy.dataset.h = sysHtml; if (open && sy.querySelector("details")) sy.querySelector("details").open = true; }
+    sy.hidden = !sysHtml;
     cards.innerHTML = shown.length ? states.map(([e, s]) => cardHtml(e, s)).join("") : `<p class="empty">No previews are waiting.</p>`;
     const needSetup = shown.length && !device() && states.some(([, s]) => s.kind === "pending" || s.kind === "rejected");
     const setup = $("setup");
@@ -391,7 +415,7 @@
     try {
       const m = await loadManifest();
       S.entries = m.entries || [];
-      await Promise.all([loadRuns(), loadMakeStatus()]);
+      await Promise.all([loadRuns(), loadMakeStatus(), loadHealth()]);
       await draw();
     } catch (x) {
       $("cards").setAttribute("aria-busy", "false");

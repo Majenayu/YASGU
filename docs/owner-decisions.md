@@ -40,3 +40,10 @@ Also chosen while building:
   or `take: script`, or `mode: new_video`), because that workflow already has the LLM secrets and the long-build
   concurrency group. A take reuses the parent's brain artifacts from its private job bundle (`brains__*.json`). The
   old video stays on the screen until a decision is made.
+- Operations (P4): notifications go to ntfy, then Telegram, and only when their secrets exist (a new video is ready, a
+  job needs attention, an upload finished or is uncertain, the health check failed). The daily health check
+  (`healthcheck.yml`) commits `data/health.json` and a public summary `docs/data/health.json` (service names and
+  ok/down/off only) that feeds the System strip on Pages, and the run fails (red) when a provider with a key, Edge-TTS
+  or Commons is down. Weekly housekeeping (`housekeeping.yml`) is a **dry run** until the owner sets repository
+  variable `HOUSEKEEPING_APPLY=true` (or dispatches it with apply). It only deletes DRAFT releases of rejected or
+  superseded previews and bundles of finished jobs older than 14 days, cache older than 7 days and logs older than 30.
