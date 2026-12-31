@@ -375,17 +375,144 @@
       "replaces_id": null,
       "replaced_by": null,
       "has_local_preview": true
+    },
+    {
+      "id": "fe0deb6f",
+      "topic": "What makes the sky glow green from space?",
+      "niche": "facts",
+      "script": "That green glow is above the clouds. You're looking down on the southern lights from the International Space Station. The story starts at the Sun. It constantly releases a stream of charged particles called the solar wind. When that wind disturbs Earth's magnetic environment, electrons can race down magnetic field lines toward the poles. Up in the atmosphere they collide with atoms and molecules, passing on a little energy. As oxygen atoms lose that extra energy, they can give it back as green light. At higher altitudes, oxygen can also glow red. Watch the edge of the Earth again. You can see the glow curving around our planet.",
+      "status": "pending_approval",
+      "created": "2026-12-31T09:44:40",
+      "updated": "2026-12-31T09:44:45",
+      "views": null,
+      "checks": {
+        "width": 1080,
+        "height": 1920,
+        "duration": 49.93,
+        "has_audio": true,
+        "mean_volume_db": -17.5,
+        "first_caption_start": 0.11,
+        "last_caption_end": 48.88,
+        "pass": true,
+        "checks": {
+          "size": true,
+          "duration": true,
+          "audio": true,
+          "audio_clear": true,
+          "captions_present": true,
+          "hook_in_2s": true,
+          "caption_sync": true
+        },
+        "failed": []
+      },
+      "duration": 49.93,
+      "language": "en",
+      "voice": "en-US-JennyNeural",
+      "youtube_video_id": null,
+      "youtube_url": null,
+      "video_url": "https://github.com/Majenayu/YASGU/releases/download/video-fe0deb6f/final.mp4",
+      "thumbnail_url": "https://github.com/Majenayu/YASGU/releases/download/video-fe0deb6f/thumbnail.jpg",
+      "metadata": {
+        "channel": "awesomecontents",
+        "title": "What makes the sky glow green from space? #Shorts",
+        "description": "That green glow is above the clouds. You're looking down on the southern lights from the International Space Station. The story starts at the Sun. It constantly releases a stream of charged particles called the solar wind. When that wind disturbs Earth's magnetic environment, electrons can race down magnetic field lines toward the poles. Up in the atmosphere they collide with atoms and molecules, passing on a little energy. As oxygen atoms lose that extra energy, they can give it back as green light. At higher altitudes, oxygen can also glow red. Watch the edge of the Earth again. You can see the glow curving around our planet.\n\n#Shorts #Space #Science #awesomecontents\n\nFootage credits:\nISS • Aurora Australis | NASA / ISS / SVS | https://svs.gsfc.nasa.gov/30179/ | NASA media guidelines | https://www.nasa.gov/nasa-brand-center/images-and-media/ | Edited/cropped for this video\nSolar eruption in two wavelengths, 304 and 171 Å | Tom Bridgman / NASA GSFC / SDO | https://svs.gsfc.nasa.gov/4323/ | NASA media guidelines | https://www.nasa.gov/nasa-brand-center/images-and-media/ | Edited/cropped for this video",
+        "hashtags": [
+          "#Shorts",
+          "#Space",
+          "#Science",
+          "#awesomecontents"
+        ],
+        "tags": [
+          "space",
+          "science",
+          "NASA",
+          "aurora",
+          "awesomecontents",
+          "shorts",
+          "en"
+        ],
+        "thumbnail_text": "GREEN ABOVE EARTH",
+        "watermark": "awesomecontents",
+        "privacy": "public",
+        "made_for_kids": false,
+        "category_id": "22"
+      },
+      "upload_note": null,
+      "upload_error": null,
+      "link_source": null,
+      "link_note": null,
+      "privacy": null,
+      "uploaded_at": null,
+      "source_credits": [
+        {
+          "source": "nasa_svs",
+          "id": "earth",
+          "title": "ISS • Aurora Australis",
+          "page_url": "https://svs.gsfc.nasa.gov/30179/",
+          "creator": "NASA / ISS / SVS",
+          "license": "NASA media guidelines",
+          "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+        },
+        {
+          "source": "nasa_svs",
+          "id": "gold",
+          "title": "Solar eruption in two wavelengths, 304 and 171 Å",
+          "page_url": "https://svs.gsfc.nasa.gov/4323/",
+          "creator": "Tom Bridgman / NASA GSFC / SDO",
+          "license": "NASA media guidelines",
+          "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+        },
+        {
+          "source": "nasa_svs",
+          "id": "earth",
+          "title": "ISS • Aurora Australis",
+          "page_url": "https://svs.gsfc.nasa.gov/30179/",
+          "creator": "NASA / ISS / SVS",
+          "license": "NASA media guidelines",
+          "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+        },
+        {
+          "source": "nasa_svs",
+          "id": "earth",
+          "title": "ISS • Aurora Australis",
+          "page_url": "https://svs.gsfc.nasa.gov/30179/",
+          "creator": "NASA / ISS / SVS",
+          "license": "NASA media guidelines",
+          "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+        },
+        {
+          "source": "nasa_svs",
+          "id": "earth",
+          "title": "ISS • Aurora Australis",
+          "page_url": "https://svs.gsfc.nasa.gov/30179/",
+          "creator": "NASA / ISS / SVS",
+          "license": "NASA media guidelines",
+          "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+        },
+        {
+          "source": "nasa_svs",
+          "id": "earth",
+          "title": "ISS • Aurora Australis",
+          "page_url": "https://svs.gsfc.nasa.gov/30179/",
+          "creator": "NASA / ISS / SVS",
+          "license": "NASA media guidelines",
+          "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+        }
+      ],
+      "replaces_id": null,
+      "replaced_by": null,
+      "has_local_preview": true
     }
   ],
   "budget": {
-    "date": "2026-12-30",
-    "used_seconds": 274,
+    "date": "2026-12-31",
+    "used_seconds": 102,
     "limit_seconds": 18000,
-    "left_seconds": 17726,
-    "used_minutes": 4.6,
-    "left_minutes": 295.4,
+    "left_seconds": 17898,
+    "used_minutes": 1.7,
+    "left_minutes": 298.3,
     "kill_switch": false,
-    "videos_today": 0,
+    "videos_today": 1,
     "daily_video_target": 1,
     "can_run": true
   },
@@ -443,12 +570,12 @@
     }
   },
   "channel": "awesomecontents",
-  "updated": "2026-12-30T11:56:06+00:00",
+  "updated": "2026-12-31T09:44:45+00:00",
   "repo": "Majenayu/YASGU",
   "last_render": {
-    "status": "failed",
-    "message": "The render failed. View the GitHub Actions run for details.",
-    "updated": "2026-12-30T09:44:04+00:00",
-    "run_id": "52723240569"
+    "status": "preview_ready",
+    "message": "New preview ready for review.",
+    "updated": "2026-12-31T09:44:40+00:00",
+    "run_id": "52941679706"
   }
 }
