@@ -10,10 +10,8 @@ on:
       - ".github/workflows/deploy-pages.yml"
   workflow_run:
     workflows:
-      - "Daily Render (no upload)"
       - "Upload Approved Short (public)"
       - "Sync YouTube Views"
-      - "Queue Action (approve / reject / regenerate)"
       - "Director preview decision (approve and upload, or reject)"
       - "Director preview regenerate"
       - "Director make (new video for review)"

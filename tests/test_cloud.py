@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from pipeline import budget, config, metadata, queue, render, script, thumbnail, upload  # noqa: E402
+from pipeline import budget, config, metadata, queue, render, thumbnail, upload  # noqa: E402
 
 
 # ---------- safe link existing YouTube id ----------
@@ -171,26 +171,8 @@ def test_metadata_everywhere_for_item():
 
 # ---------- script bank ----------
 
-def test_builtin_scripts_cover_all_niches_and_languages():
-    cfg = config.load()
-    langs = cfg["languages"]
-    for lang in langs:
-        for niche in cfg["niches_test"]:
-            assert script.BUILTIN[lang][niche], (lang, niche)
-            data = script.get_daily_script(niche, lang, use_llm=False)
-            assert data["source"] == "builtin"
-            assert data["topic"] and len(data["scenes"]) >= 5
-            words = len(data["script"].split())
-            assert 70 <= words <= 140, (lang, niche, words)
-            assert data["niche"] == niche and data["language"] == lang
 
 
-def test_builtin_pick_avoids_used_topic():
-    a = script.builtin_script("facts", "en")
-    from pipeline import topic_rules
-    topic_rules.mark_used(a["topic"])
-    b = script.builtin_script("facts", "en")
-    assert b["topic"] != a["topic"]
 
 
 # ---------- watermark + thumbnail ----------
@@ -252,19 +234,17 @@ def test_export_dashboard_data_hides_local_paths_and_secrets(tmp_path, monkeypat
 def test_workflows_exist_and_parse():
     wf_dir = ROOT / ".github" / "workflows"
     names = {p.name for p in wf_dir.glob("*.yml")}
-    assert {"daily-render.yml", "upload-approved.yml", "sync-views.yml", "deploy-pages.yml"} <= names
+    assert {"director-make.yml", "upload-approved.yml", "sync-views.yml", "deploy-pages.yml"} <= names
+    assert not {"daily-render.yml", "queue-action.yml"} & names  # retired (plan.md 13)
     for p in wf_dir.glob("*.yml"):
         data = yaml.safe_load(p.read_text(encoding="utf-8"))
         assert "jobs" in data, p.name
-    daily = yaml.safe_load((wf_dir / "daily-render.yml").read_text(encoding="utf-8"))
-    job = daily["jobs"]["render"]
-    assert job["timeout-minutes"] == 60
     ups = yaml.safe_load((wf_dir / "upload-approved.yml").read_text(encoding="utf-8"))
     assert "link_youtube_id" in ups[True]["workflow_dispatch"]["inputs"]
     assert "workflow_dispatch" in ups[True] or "workflow_dispatch" in ups.get("on", {})
-    # Daily workflow must not contain any upload call
-    daily_text = (wf_dir / "daily-render.yml").read_text(encoding="utf-8").lower()
-    assert "upload_approved" not in daily_text and "youtube_token" not in daily_text
+    # The make workflow must not contain any upload call
+    make_text = (wf_dir / "director-make.yml").read_text(encoding="utf-8").lower()
+    assert "upload_approved" not in make_text and "youtube_token" not in make_text
 
 
 def test_gitignore_blocks_secrets_and_media():

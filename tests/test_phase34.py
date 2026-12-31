@@ -10,7 +10,7 @@ import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from pipeline import budget, config, niche, queue, upload  # noqa: E402
+from pipeline import budget, config, queue, upload  # noqa: E402
 
 
 def _uploaded(niche_name, vid, views):
@@ -21,22 +21,8 @@ def _uploaded(niche_name, vid, views):
     return it
 
 
-def test_niche_testing_phase_picks_least_tested():
-    cfg = config.load()
-    for n in cfg["niches_test"][:-1]:
-        for k in range(2):
-            _uploaded(n, f"{n[:3]}{k}xxxxxxxx"[:11].ljust(11, "x"), 10)
-    pick, reason = niche.pick_niche(cfg=cfg)
-    assert pick == cfg["niches_test"][-1] and "testing" in reason
 
 
-def test_niche_winner_by_average_views_after_testing():
-    cfg = dict(config.load())
-    cfg["niche_strategy"] = {"min_videos_per_niche": 1, "explore_ratio": 0.0}
-    for k, n in enumerate(cfg["niches_test"]):
-        _uploaded(n, f"vid{k}xxxxxxx"[:11], 100 if n == "money" else 5)
-    pick, reason = niche.pick_niche(today=datetime.date(2026, 1, 5), cfg=cfg)
-    assert pick == "money" and "winner" in reason
 
 
 def test_test_queue_is_separate_and_never_uploads(tmp_path, monkeypatch):
@@ -107,7 +93,7 @@ def test_secret_files_are_git_ignored():
 def test_workflows_cover_cloud_pipeline_and_use_secrets_only():
     wf = ROOT / ".github" / "workflows"
     names = {p.name for p in wf.glob("*.yml")}
-    assert {"daily-render.yml", "upload-approved.yml", "sync-views.yml", "deploy-pages.yml", "queue-action.yml"} <= names
+    assert {"director-make.yml", "upload-approved.yml", "sync-views.yml", "deploy-pages.yml"} <= names
     for p in wf.glob("*.yml"):
         text = p.read_text(encoding="utf-8")
         yaml.safe_load(text)

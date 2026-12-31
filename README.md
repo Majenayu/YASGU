@@ -9,31 +9,28 @@ GitHub Pages hosts the dashboard. No laptop is needed after setup.
 
 ---
 
-## How it works (cloud flow)
+## How it works (director pipeline, plan.md)
 
 ```
-Every day 08:00 IST   daily-render.yml  (no upload)
-  pick niche + language + voice
-  write script + scene words   (OpenRouter, or built-in script bank)
-  find real vertical stock clips (Pexels, Pixabay, Coverr, Mixkit; AI fallback only if configured)
-  Edge-TTS voice -> word captions -> FFmpeg 1080x1920 + captions + awesomecontents watermark
-  thumbnail (frame + bold topic text) -> quality check PASS/FAIL
-  queue item status = pending_approval
-  video -> Actions Artifact + GitHub Release asset
-  dashboard data -> docs/data/ (committed)
+Pages "New video" (or the optional daily schedule)   director-make.yml  (no upload)
+  brains: Strategist -> Writer -> Planner -> Voice -> two directors (stickman, realistic footage)
+          -> Thumbnail -> Packaging -> Critic (automatic quality check, reroutes)
+  private draft Releases + docs/data/previews.json (hashes and metadata only)
 
-Majen reviews in the dashboard (GitHub Pages)
-  Approve / Reject / Regenerate
-  then upload-approved.yml with the item id
-    -> duplicate guard -> YouTube Data API upload (public, title/description/tags/thumbnail) -> queue updated
+Majen reviews each version on the Pages director screen (inline private player)
+  Approve & upload / Reject / Regenerate (visuals, voice, script, topic) / pick a thumbnail
+  Approve -> director-review.yml: exact-sha check, rights, kill switch, budget, duplicate guard -> YouTube upload
 
-Every day 09:45 IST   sync-views.yml
-  fetch view counts -> queue + views per niche + docs/data/
+Daily: healthcheck.yml (System strip), sync-views.yml (views feed the Memory brain). Weekly: housekeeping.yml.
 ```
+
+The old daily pipeline (daily-render.yml, queue-action.yml, the stock/script/captions/produce modules and the MCP
+tools) was retired (plan.md section 13). The shared upload, queue, duplicate and link-recovery code is kept:
+`upload-approved.yml` still handles legacy queue items and `link_youtube_id`.
 
 Hard rules built in:
 
-- **No upload in `daily-render.yml`.** Upload only happens in `upload-approved.yml` for an item with status `approved`.
+- **No upload in `director-make.yml`.** Upload only happens in `director-review.yml` (or `upload-approved.yml` for legacy items) after a fresh approval.
 - **Duplicate guard.** An item with a `youtube_video_id`, or status `uploaded_private` / `needs_link_check`, is never uploaded again.
 - **Timeout recovery.** If the upload reply is lost after YouTube may have received the video, the item becomes
   `needs_link_check`. Do **not** upload again. Link the existing YouTube video id instead (see below).
@@ -48,12 +45,12 @@ Hard rules built in:
 ## Repository structure
 
 ```
-.github/workflows/        daily-render.yml, upload-approved.yml, sync-views.yml, deploy-pages.yml
+.github/workflows/        director-*.yml, healthcheck.yml, housekeeping.yml, upload-approved.yml, sync-views.yml, deploy-pages.yml
 config.json               channel, languages, voices, niches, video rules, sources, upload mode
-pipeline/                 core code: config, stock, script, voice, captions, render, produce, quality,
-                          thumbnail, metadata, queue, budget, upload, runlog, topic_rules
-scripts/                  cloud entrypoints: daily_render.py, upload_approved.py, sync_views.py,
-                          publish_item.py, export_dashboard_data.py, setup_youtube_secrets.py, get_youtube_token.py
+pipeline/                 core code: brains/ (the director brains), directors/, previews, preview_*, director_remote,
+                          config, voice, render, quality, thumbnail, metadata, queue, budget, upload, runlog, topic_rules
+scripts/                  entrypoints: director_*.py, healthcheck.py, housekeeping.py, upload_approved.py, sync_views.py,
+                          export_dashboard_data.py, setup_youtube_secrets.py, get_youtube_token.py
 dashboard/app.py          local FastAPI monitor (http://127.0.0.1:8765)
 docs/                     static PWA dashboard for GitHub Pages (reads docs/data/) + docs/data/
 queue/queue.json          approval queue (status, metadata, ids, views, youtube_video_id)
@@ -128,14 +125,13 @@ so its `youtube_video_id` is empty. It is marked `needs_link_check` and the uplo
 3. Run. No upload happens. The job only links the id, sets status `uploaded_private`, and updates the dashboard.
    The next `Sync YouTube Views` run will start showing its views.
 
-### 6. First test run of the daily workflow
+### 6. First test run of the director pipeline
 
-GitHub -> **Actions -> Daily Render (no upload) -> Run workflow** (leave inputs empty).
-Wait for the green check (job limit 60 minutes). Then check:
+On the Pages director screen tap **+ New video** (or GitHub -> **Actions -> Director make (new video for review) -> Run workflow**).
+Wait for the green check. Then check:
 
-- **Actions run -> Artifacts**: `video-<item_id>` with `final.mp4`, `thumbnail.jpg`, `script.txt`, `captions.srt`, `metadata.json`.
-- **Releases**: release `video-<item_id>` with the same files.
-- **Queue / Dashboard**: new item with status `pending_approval`, preview, title, description, hashtags, tags, thumbnail, watermark, script, quality PASS.
+- **Pages**: two new cards (Stickman, Realistic footage) with an inline private player, thumbnail picker and "Why this video".
+- **Releases**: private draft releases `preview-<job>-<director>-<sha12>` and the job bundle `job-<job>`.
 - No upload happened.
 
 ### 7. Review and upload
@@ -147,10 +143,10 @@ Wait for the green check (job limit 60 minutes). Then check:
 ### 8. Daily automatic runs
 
 Already scheduled:
-- `daily-render.yml` — 02:30 UTC (08:00 IST) every day
+- `daily-render.yml` was retired; `director-make.yml` runs daily only when repository variable `DIRECTOR_DAILY=true`
 - `sync-views.yml` — 04:15 UTC (09:45 IST) every day
 
-Rotate/choose niches: edit the weekly schedule in `pipeline/topic_rules.py` (`WEEKLY`) or run `daily-render`
+Rotate/choose niches: edit the weekly schedule in `pipeline/topic_rules.py` (`WEEKLY`) or dispatch `director-make`
 manually with a `niche` input. Language and voice are picked random per day by `config.json`.
 
 ---
@@ -162,7 +158,7 @@ python -m pip install -r requirements.txt
 copy .env.example .env        # add your local keys, never commit .env
 python dashboard/app.py       # http://127.0.0.1:8765
 python -m pytest tests -q     # tests use temp queue/data; real queue is never touched
-python scripts/daily_render.py --niche facts --no-llm   # local build, no upload
+python scripts/director_make.py make                  # local build of a new job, no upload
 ```
 
 FFmpeg: installed automatically in Actions; locally the code finds the Freebuff runtime FFmpeg or PATH
@@ -174,7 +170,7 @@ FFmpeg: installed automatically in Actions; locally the code finds the Freebuff 
 
 The static dashboard reads only files in `docs/data/`:
 `queue.json`, `budget.json`, `niches.json`, `config.json`, `meta.json`.
-They are written by `scripts/export_dashboard_data.py` (called by workflows and `publish_item.py`).
+They are written by `scripts/export_dashboard_data.py` (called by workflows).
 Local laptop paths and secrets are never exported.
 
 ## Release assets
