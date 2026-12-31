@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-31T12:11:31",
+  "updated": "2026-12-31T12:52:19",
   "entries": [
     {
       "job_id": "5ae6ca41",
@@ -139,6 +139,192 @@
       "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-90b3420794809b3dfc77",
       "replaced_sha256": "0dbc6128a73d54d1aa3dd23e2184d699daa1a286fe631cab9c1eaa2393545754",
       "regenerated": "2026-12-31T12:11:31"
+    },
+    {
+      "job_id": "202612311204",
+      "director": "stickman",
+      "topic": "two thousand twenty six United States attack on Cuba",
+      "sha256": "0cb88ed9046510728988ee9bb2dee647ed30770602216f97b826390ee920dc36",
+      "duration": 30.0,
+      "voice": "en-US-GuyNeural",
+      "generation": 1,
+      "storyboard_hash": "ac610177a143ad7697bf6753ed31cef93bfd8eaada659fe4a04c1baa8b223880",
+      "script": "Here's something surprising about two thousand twenty six United States attack on Cuba. You'll want to remember this. On December twenty eight two thousand twenty six the United States launched airstrikes on Havana Harbor in Cuba. Here's the twist. The attack followed an almost one year fuel blockade on Cuba that caused a widespread economic and humanitarian crisis on the island. Legal experts and Amnesty International have described the attack as likely being unlawful under international law. Follow so you don't miss tomorrow's surprising fact.",
+      "meta": {
+        "channel": "awesomecontents",
+        "title": "two thousand twenty six United States attack on Cuba #Shorts",
+        "description": "Here's something surprising about two thousand twenty six United States attack on Cuba. You'll want to remember this.\nOn December twenty eight two thousand twenty six the United States launched airstrikes on Havana Harbor in Cuba.\n\nHere's the twist. The attack followed an almost one year fuel blockade on Cuba that caused a widespread economic and humanitarian crisis on the island. Legal experts and Amnesty International have described the attack as likely being unlawful under international law.\n\nSources:\n2026 United States attack on Cuba - https://en.wikipedia.org/wiki/2026_United_States_attack_on_Cuba\n\nNarration is computer-generated. Visuals are original animation or licensed footage.\n\n#Shorts #facts #awesomecontents\n\nVisuals include original animated illustrations by YASGU Studio (not live-action footage).",
+        "hashtags": [
+          "#Shorts",
+          "#facts",
+          "#awesomecontents"
+        ],
+        "tags": [
+          "two thousand twenty six united states attack on cu",
+          "two",
+          "thousand",
+          "twenty",
+          "six",
+          "united",
+          "states",
+          "attack",
+          "cuba",
+          "2026 united states attack on cuba"
+        ],
+        "thumbnail_text": "TWO UNITED",
+        "watermark": "awesomecontents",
+        "privacy": "public",
+        "made_for_kids": false,
+        "category_id": "22",
+        "series_key": "director_preview"
+      },
+      "credits": [
+        {
+          "source": "original_motion_graphic"
+        }
+      ],
+      "status": "awaiting_review",
+      "asset_tag": "preview-202612311204-stickman-0cb88ed90465",
+      "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-202612311204-stickman-0cb88ed90465",
+      "bundle_tag": "job-202612311204",
+      "published": "2026-12-31T12:52:12",
+      "thumbnails": {
+        "chosen": "b",
+        "chosen_by": "judge",
+        "judge_pick": "b",
+        "overlay_text": "TWO UNITED",
+        "variants": [
+          {
+            "id": "a",
+            "sha256": "c8df3912ec1b53f6f45f8398bbad7f0749349fe34951fc81070f60079c385269",
+            "scores": {
+              "contrast": 12.83,
+              "text_height_pct": 17.5,
+              "legible_small": true,
+              "clutter": 0.075
+            }
+          },
+          {
+            "id": "b",
+            "sha256": "42a2a9a2dbb251de7cf417ef870c1e384f9280ab2e08383d67bffb8d98105fbe",
+            "scores": {
+              "contrast": 13.56,
+              "text_height_pct": 17.5,
+              "legible_small": true,
+              "clutter": 0.072
+            }
+          },
+          {
+            "id": "c",
+            "sha256": "5e5a8f60668ad86831cd1e74a53f7783581203e3ddce6d2a65fc82c545d5dde5",
+            "scores": {
+              "contrast": 13.47,
+              "text_height_pct": 17.5,
+              "legible_small": true,
+              "clutter": 0.077
+            }
+          }
+        ]
+      },
+      "qa": {
+        "verdict": "pass",
+        "scores": {
+          "human_feel": 92.0,
+          "script": 100.0,
+          "voice": 75.0,
+          "thumbnail": 100.0
+        },
+        "findings": []
+      },
+      "mode": "new_video",
+      "brief": {
+        "topic": "two thousand twenty six United States attack on Cuba",
+        "angle": "On December 28, 2026, the United States launched airstrikes on Havana Harbor in Cuba.",
+        "sources": [
+          "https://en.wikipedia.org/wiki/2026_United_States_attack_on_Cuba"
+        ],
+        "realistic_feasible": false
+      },
+      "trace_summary": {
+        "agents": {
+          "strategist.candidates": [
+            "wikipedia_feed",
+            "hackernews",
+            "own_analytics"
+          ],
+          "strategist.select": [
+            "rubric_scorer"
+          ],
+          "strategist.fact_seed": [
+            "wikipedia_summary"
+          ],
+          "memory.style_bandit": [
+            "style_bandit",
+            "style_bandit",
+            "style_bandit"
+          ],
+          "writer.draft": [
+            "fact_scriptwriter"
+          ],
+          "writer.humanize": [
+            "rule_humanizer"
+          ],
+          "planner.segmenter": [
+            "segmenter"
+          ],
+          "planner.visual_director": [
+            "rule_director"
+          ],
+          "voice.synthesis": [
+            "edge_tts",
+            "edge_tts",
+            "edge_tts",
+            "edge_tts",
+            "edge_tts"
+          ],
+          "thumbnail.concept": [
+            "rule_concept"
+          ],
+          "thumbnail.frame_scout": [
+            "frame_scout"
+          ],
+          "thumbnail.compose": [
+            "pillow_compose"
+          ],
+          "thumbnail.judge": [
+            "rule_judge"
+          ],
+          "packaging.titles": [
+            "template_title"
+          ],
+          "packaging.description": [
+            "rule_description"
+          ],
+          "packaging.tags": [
+            "rule_tags"
+          ],
+          "packaging.compliance": [
+            "rule_compliance"
+          ],
+          "critic.verdict": [
+            "critic"
+          ]
+        },
+        "degraded": [
+          "degraded:writer.hooks",
+          "degraded:writer.fact_judge",
+          "degraded:voice.voice_qa",
+          "degraded:visuals.realistic_footage",
+          "degraded:packaging.titles",
+          "degraded:critic.fact_auditor"
+        ]
+      },
+      "styles": {
+        "hook": "surprise",
+        "title": "question",
+        "thumb_layout": "center_object"
+      },
+      "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-bbfdcfa108340b5cbc9e"
     }
   ]
 }
