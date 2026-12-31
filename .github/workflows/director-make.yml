@@ -86,6 +86,9 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core espeak-ng
       - run: pip install -r requirements.txt
       - run: npm install --prefix directors/stickman --no-audit --no-fund
+      - name: Optional voice fallbacks (Kokoro, faster-whisper) when enabled
+        if: vars.DIRECTOR_OPTIONAL_VOICE == 'true'
+        run: pip install -r requirements-optional.txt
       - name: Build the job (no upload, no publish)
         id: make
         run: |
