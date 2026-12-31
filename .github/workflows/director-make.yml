@@ -1,0 +1,141 @@
+name: Director make (new video for review)
+
+# Builds a new director job entirely on GitHub and publishes it for review on Pages (draft Releases + manifest).
+# Never uploads to YouTube: approval still goes through director-review.yml.
+# Concurrency split (plan.md 8): the long build runs in group yasgu-make, so Approve taps (yasgu-state) never wait for it;
+# only the short publish job joins yasgu-state.
+# The daily schedule is OFF until the owner sets repository variable DIRECTOR_DAILY=true.
+
+run-name: Director make ${{ inputs.mode || 'scheduled' }} ${{ inputs.topic || '' }}
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      niche:
+        description: "Niche (optional)"
+        required: false
+        default: ""
+        type: string
+      language:
+        description: "Language"
+        required: false
+        default: en
+        type: choice
+        options: [en, hi]
+      topic:
+        description: "Topic (optional; empty = let the Strategist choose)"
+        required: false
+        default: ""
+        type: string
+      mode:
+        description: "new_video or new_take"
+        required: false
+        default: new_video
+        type: choice
+        options: [new_video, new_take]
+      parent_job:
+        description: "Parent job id (new_take only)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  make:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'schedule' && vars.DIRECTOR_DAILY == 'true') ||
+       (github.event_name == 'workflow_dispatch' && (github.actor == github.repository_owner || github.actor == 'Majenayush')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    concurrency:
+      group: yasgu-make
+      cancel-in-progress: false
+    outputs:
+      job_id: ${{ steps.make.outputs.job_id }}
+      status: ${{ steps.make.outputs.status }}
+    env:
+      NICHE: ${{ inputs.niche }}
+      LANGUAGE: ${{ inputs.language }}
+      TOPIC: ${{ inputs.topic }}
+      MODE: ${{ inputs.mode }}
+      PARENT_JOB: ${{ inputs.parent_job }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core espeak-ng
+      - run: pip install -r requirements.txt
+      - run: npm install --prefix directors/stickman --no-audit --no-fund
+      - name: Build the job (no upload, no publish)
+        id: make
+        run: |
+          set +e
+          python scripts/director_make.py make
+          code=$?
+          if [ "$code" = "1" ]; then exit 1; fi
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.make.outputs.job_id != ''
+        with:
+          name: director-job
+          path: output/previews/${{ steps.make.outputs.job_id }}
+          retention-days: 3
+
+  publish:
+    needs: make
+    if: always() && needs.make.result == 'success' && needs.make.outputs.job_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: yasgu-state
+      cancel-in-progress: false
+    env:
+      JOB_ID: ${{ needs.make.outputs.job_id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: director-job
+          path: output/previews/${{ needs.make.outputs.job_id }}
+      - name: Create private draft Releases and update the manifest
+        run: python scripts/director_make.py publish
+      - name: Commit the manifest
+        run: |
+          python scripts/check_secrets.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Director make $JOB_ID: published for review"
+          git pull --rebase origin main
+          git push origin HEAD:main

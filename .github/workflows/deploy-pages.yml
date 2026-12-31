@@ -16,6 +16,7 @@ on:
       - "Queue Action (approve / reject / regenerate)"
       - "Director preview decision (approve and upload, or reject)"
       - "Director preview regenerate"
+      - "Director make (new video for review)"
       - "Cloud Control (stop / resume)"
     types: [completed]
   workflow_dispatch:
