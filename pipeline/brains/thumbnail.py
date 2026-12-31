@@ -470,7 +470,7 @@ def build_for(ctx, job, director, concept_, sb, language="en", ocr_fn=ocr, frame
 
 def public(art):
     """Manifest-safe part: ids, hashes, scores and the choice. No paths."""
-    return {"chosen": art["chosen"], "chosen_by": art["chosen_by"], "overlay_text": art["concept"]["overlay_text"],
+    return {"chosen": art["chosen"], "chosen_by": art["chosen_by"], "judge_pick": art["chosen"], "overlay_text": art["concept"]["overlay_text"],
             "variants": [{"id": v["id"], "sha256": v["sha256"], "scores": v["scores"]} for v in art["variants"]]}
 
 

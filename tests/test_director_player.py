@@ -187,9 +187,20 @@ def test_director_screen_and_inline_player_in_a_real_browser(videos, tmp_path):
     for name in ("s1", "s2", "r1", "r2"):
         p, sha = videos[name]
         (docs / "media" / f"{sha}.bin").write_bytes(media.encrypt(p.read_bytes(), sha, k))
+    import io
+    from PIL import Image
+    thumbs = []
+    for color in ((240, 147, 43), (47, 191, 113), (90, 120, 230)):  # thumbnails are encrypted like videos (plan.md 6.6)
+        buf = io.BytesIO()
+        Image.new("RGB", (1280, 720), color).save(buf, "JPEG")
+        data = buf.getvalue()
+        sha = hashlib.sha256(data).hexdigest()
+        (docs / "media" / f"{sha}.bin").write_bytes(media.encrypt(data, sha, k))
+        thumbs.append(sha)
     fixture = tmp_path / "fixture.json"
     fixture.write_text(json.dumps({"key": key, "clips": {"stickman": [videos["s1"][1], videos["s2"][1]],
-                                                         "realistic_footage": [videos["r1"][1], videos["r2"][1]]}}))
+                                                         "realistic_footage": [videos["r1"][1], videos["r2"][1]]},
+                                   "thumbs": {"stickman": thumbs}}))
     out = pathlib.Path(os.environ.get("YASGU_UI_SHOTS") or tmp_path / "shots")
     r = subprocess.run([node, str(ROOT / "tests/ui/director_ui_check.mjs"), chrome, str(docs), str(out), str(fixture)],
                        capture_output=True, text=True, timeout=420)
