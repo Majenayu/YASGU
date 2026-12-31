@@ -1,6 +1,6 @@
 {
-  "status": "failed",
-  "message": "The render failed. View the GitHub Actions run for details.",
-  "updated": "2026-12-30T09:44:04+00:00",
-  "run_id": "52723240569"
+  "status": "preview_ready",
+  "message": "New preview ready for review.",
+  "updated": "2026-12-31T09:44:40+00:00",
+  "run_id": "52941679706"
 }
