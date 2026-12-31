@@ -35,7 +35,8 @@ def main(argv=None):
         print(f"::error::{exc}")
         return 1
     manifest = remote.load_manifest()
-    done = media.build(manifest, args.out, key, lambda e, dest: remote.download_asset(e["asset_tag"], dest, args.repo))
+    done = media.build(manifest, args.out, key, lambda e, dest: remote.download_asset(e["asset_tag"], dest, args.repo),
+                       lambda e, vid, dest: remote.download_asset(e["asset_tag"], dest, args.repo, name=remote.thumbnail_asset_name(vid)))
     (pathlib.Path(args.out) / "index.json").write_text(json.dumps(sorted(done)), encoding="utf-8")
     print(f"Encrypted {len(done)} preview(s) for private inline playback.")
     return 0

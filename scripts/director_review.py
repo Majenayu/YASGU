@@ -22,6 +22,19 @@ def _out(name, value):
             f.write(f"{name}={value}\n")
 
 
+def fetch_thumbnail(job, director, tag, folder, download=None):
+    """Best effort: the chosen thumbnail of this preview, or None (the video still uploads without it)."""
+    download = download or remote.download_asset
+    try:
+        v = remote.chosen_thumbnail(remote.find_entry(remote.load_manifest(), job, director))
+        if not v:
+            return None
+        return download(tag, pathlib.Path(folder) / "thumbnail.jpg", name=remote.thumbnail_asset_name(v["id"]))
+    except Exception as exc:  # noqa: BLE001 - a thumbnail never blocks an approved upload
+        print(f"::warning::Thumbnail not available ({type(exc).__name__}); uploading without a custom thumbnail.")
+        return None
+
+
 def main(argv=None):
     mode = (argv or sys.argv[1:] or [""])[0]
     env = os.environ
@@ -45,7 +58,8 @@ def main(argv=None):
             tag = remote.asset_tag(job, director, sha)
             dest = ROOT / "output" / "previews" / job / director / "preview.mp4"
             remote.download_asset(tag, dest)
-            item_id, _ = remote.prepare_upload(job, director, sha, commercial, evidence, dest, approval)
+            thumb = fetch_thumbnail(job, director, tag, dest.parent)
+            item_id, _ = remote.prepare_upload(job, director, sha, commercial, evidence, dest, approval, thumbnail_file=thumb)
             _out("item_id", item_id)
             _out("approval_id", approval)
             print(f"Reserved queue item {item_id}. Commit it before uploading.")

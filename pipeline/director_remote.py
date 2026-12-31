@@ -26,6 +26,7 @@ NICHE = "facts"
 SERIES_KEY = "director_preview"
 _JOB_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_VARIANT = re.compile(r"^[a-c]$")
 BLOCKING = ("uploading", "uploaded", "uncertain", "rejected")
 
 
@@ -115,8 +116,43 @@ def reject(job_id, director, sha256, manifest_path=None):
     return e
 
 
-def prepare_upload(job_id, director, sha256, commercial_use, evidence, asset_file, approval_id, manifest_path=None):
+def chosen_thumbnail(entry):
+    """The variant the judge (or the owner) chose for this preview, or None."""
+    t = (entry or {}).get("thumbnails") or {}
+    return next((v for v in t.get("variants") or [] if v.get("id") == t.get("chosen") and _VARIANT.fullmatch(str(v.get("id")))), None)
+
+
+def thumbnail_asset_name(variant_id):
+    if not _VARIANT.fullmatch(str(variant_id or "")):
+        raise RemoteError("Invalid thumbnail variant.")
+    return f"thumb_{variant_id}.jpg"
+
+
+def choose_thumbnail(job_id, director, sha256, variant, manifest_path=None):
+    """Owner's tap on a thumbnail variant (director-thumbnail.yml). Only changes the choice on the current preview."""
+    job_id, director, sha, _ = validate(job_id, director, "reject", sha256)
+    thumbnail_asset_name(variant)
+    m = load_manifest(manifest_path)
+    e = find_entry(m, job_id, director)
+    if not e or e["sha256"] != sha:
+        raise RemoteError("No preview with that hash is published for this director (stale choice).")
+    if e["status"] in BLOCKING:
+        raise RemoteError(f"Preview is {e['status']}; its thumbnail can no longer change.")
+    t = e.get("thumbnails") or {}
+    if not any(v.get("id") == variant for v in t.get("variants") or []):
+        raise RemoteError("This preview has no such thumbnail variant.")
+    t.update(chosen=variant, chosen_by="owner")
+    public_manifest_check(m)
+    save_manifest(m, manifest_path)
+    runlog.log("director_thumbnail_chosen", job=job_id, director=director, variant=variant)
+    return e
+
+
+def prepare_upload(job_id, director, sha256, commercial_use, evidence, asset_file, approval_id, manifest_path=None,
+                   thumbnail_file=None):
     """Check everything, create the approved queue item and persist the reservation. Returns (item_id, reservation).
+    thumbnail_file: the downloaded chosen thumbnail; used only when its SHA-256 matches the chosen variant (else the
+    video uploads without a custom thumbnail, which upload.py already treats as optional).
 
     The caller commits queue/queue.json and the manifest BEFORE calling finish_upload (same rule as upload-approved.yml).
     """
@@ -145,12 +181,20 @@ def prepare_upload(job_id, director, sha256, commercial_use, evidence, asset_fil
                 narration_rights={"commercial_use": True, "evidence_reference": evidence, "voice": e["voice"]},
                 preview_binding={"job_id": job_id, "director": director, "video_sha256": sha,
                                  "storyboard_hash": e.get("storyboard_hash"), "approval_id": approval_id})
-    try:
-        rel = p.resolve().relative_to(config.ROOT).as_posix()
-    except ValueError:
-        rel = str(p)
+    def _rel(path):
+        try:
+            return pathlib.Path(path).resolve().relative_to(config.ROOT).as_posix()
+        except ValueError:
+            return str(path)
+    rel = _rel(p)
+    thumb = None
+    v = chosen_thumbnail(e)
+    if thumbnail_file and v and pathlib.Path(thumbnail_file).is_file() and upload._sha256_file(thumbnail_file) == v.get("sha256"):
+        thumb = _rel(thumbnail_file)
+    elif thumbnail_file:
+        runlog.log("director_thumbnail_skipped", job=job_id, director=director, reason="hash mismatch or no chosen variant")
     item = queue.add(e["topic"], NICHE, e["script"], rel, duration=e.get("duration"), language="en", voice=e["voice"],
-                     video_url=e["asset_url"], metadata=meta)
+                     video_url=e["asset_url"], metadata=meta, thumbnail_path=thumb)
     queue.update(item["id"], source_credits=credits)
     queue.set_status(item["id"], "approved")
     try:
@@ -253,18 +297,22 @@ def record_notice(job_id, director, run_id, action, message, manifest_path=None)
 def public_manifest_check(m):
     """The manifest is published on Pages: it may hold hashes and metadata only."""
     text = json.dumps(m)
-    for bad in ("narration_rights", "preview_binding", "evidence_reference", "refresh_token", "client_secret"):
+    for bad in ("narration_rights", "preview_binding", "evidence_reference", "refresh_token", "client_secret", '"_file"', '"_thumbs"'):
         if bad in text:
             raise RemoteError(f"Manifest contains {bad}; refusing to publish.")
     return True
 
 
-def download_asset(tag, dest, repo=None):
-    """Download preview.mp4 from a DRAFT release with the workflow token (gh CLI). Not used in tests."""
+def download_asset(tag, dest, repo=None, name="preview.mp4"):
+    """Download one asset (preview.mp4 or thumb_<id>.jpg) from a DRAFT release with the workflow token (gh CLI)."""
     import subprocess
+    if name != "preview.mp4" and not re.fullmatch(r"thumb_[a-c]\.jpg", name):
+        raise RemoteError("Invalid asset name.")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,120}", str(tag or "")):
+        raise RemoteError("Invalid release tag.")
     repo = repo or os.environ.get("GITHUB_REPOSITORY")
     rel = subprocess.run(["gh", "api", f"repos/{repo}/releases", "--paginate", "--jq",
-                          f'.[] | select(.tag_name=="{tag}") | .assets[] | select(.name=="preview.mp4") | .id'],
+                          f'.[] | select(.tag_name=="{tag}") | .assets[] | select(.name=="{name}") | .id'],
                          capture_output=True, text=True, check=True).stdout.split()
     if len(rel) != 1:
         raise RemoteError("Preview asset not found (or ambiguous) in the draft release.")

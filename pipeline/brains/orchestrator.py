@@ -64,10 +64,26 @@ def make_job(inputs, router=None, cfg=None, getter=None, probe=None, used=None, 
         extra = {"tts": tts} if tts and narration is None else {}
         job = previews.create_job_from_story(story, directors, narration=narration, job_id=inputs["job_id"], **extra, **kw)
         extras = {"mode": inputs.get("mode"), "parent_job_id": inputs.get("parent_job"), "brief": public_brief(brief)}
-        for name in ("thumbnail", "packaging", "critic"):
+        common = {"brief": brief, "script": script, "story": story, "cfg": cfg, "router": router}
+        for name in ("thumbnail", "packaging"):
             mod = _optional(name)
             if mod is not None and hasattr(mod, "after_render"):
-                extras.update(mod.after_render(ctx, job, brief=brief, script=script, story=story, cfg=cfg, router=router) or {})
+                extras.update(mod.after_render(ctx, job, **common) or {})
+        critic = _optional("critic")
+        if critic is not None and hasattr(critic, "after_render"):
+            def rerun(brain_name, director, reason):
+                """Critic reroute (plan.md 6.8): re-run exactly one brain for one director, with the reason noted."""
+                nonlocal job
+                if brain_name == "visuals":
+                    job = previews.regenerate(job["job_id"], director, **{k: kw[k] for k in ("cache_dir", "search", "fetch") if k in kw})
+                    ctx.record(brain="visuals", slot="reroute", agent=director, provider="local", status="ok", note=reason)
+                thumb = _optional("thumbnail")
+                if thumb is not None and brain_name in ("visuals", "thumbnail"):
+                    extras.update(thumb.after_render(ctx, job, only=[director], feedback=reason, **common) or {})
+                return job
+            res = critic.after_render(ctx, job, rerun=rerun, **common) or {}
+            job = res.pop("job", job)
+            extras.update(res)
         extras["trace_summary"] = ctx.trace_summary()
         return {"job": job, "extras": extras}
     finally:

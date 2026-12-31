@@ -107,7 +107,9 @@ PACKAGING = _obj({
     "made_for_kids": {"type": "boolean"}, "category_id": {"type": "string", "pattern": r"^\d+$"},
     "title_candidates": _arr({"type": "string", "maxLength": 100}, maxItems=8),
     "sources": _arr(_obj({"title": {"type": "string", "maxLength": 200}, "url": HTTPS}), maxItems=10),
+    "language": {"enum": ["en", "hi"]},
 })
+PACKAGING["required"] = [k for k in PACKAGING["properties"] if k != "language"]
 
 QA_REPORT = _obj({
     "verdict": {"enum": ["pass", "retry", "needs_attention"]},

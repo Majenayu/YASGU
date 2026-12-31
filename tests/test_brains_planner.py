@@ -23,7 +23,7 @@ class DurationClip:
     def render_job(self, sb, job_dir, out_path, **kw):
         pathlib.Path(out_path).parent.mkdir(parents=True, exist_ok=True)
         subprocess.run([config.ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
-                        f"color=c={self.color}:s=1080x1920:r=5:d={sb['duration']}", "-f", "lavfi", "-i", f"sine=f=220:d={sb['duration']}",
+                        f"testsrc2=s=1080x1920:r=5:d={sb['duration']},drawbox=c={self.color}:t=60", "-f", "lavfi", "-i", f"sine=f=220:d={sb['duration']}",
                         "-c:v", "libx264", "-c:a", "aac", "-shortest", str(out_path)], check=True)
         return {"sources": self.sources, "notes": "fake"}
 
