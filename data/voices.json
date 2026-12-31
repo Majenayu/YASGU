@@ -1,0 +1,15 @@
+{
+  "_note": "Channel personas (plan.md 6.4). One primary and one alternate per language so the channel keeps a recognisable voice. Edge voices must also be listed in config.json voices. Change after listening to the audition (T-09).",
+  "personas": {
+    "en_primary": {"language": "en", "engine": "edge_tts", "voice": "en-US-GuyNeural", "base_rate": "+0%", "base_pitch": "+0Hz"},
+    "en_alternate": {"language": "en", "engine": "edge_tts", "voice": "en-US-JennyNeural", "base_rate": "+0%", "base_pitch": "+0Hz"},
+    "en_kokoro": {"language": "en", "engine": "kokoro", "voice": "af_heart", "base_rate": "+0%", "base_pitch": "+0Hz"},
+    "hi_primary": {"language": "hi", "engine": "edge_tts", "voice": "hi-IN-MadhurNeural", "base_rate": "+0%", "base_pitch": "+0Hz"},
+    "hi_alternate": {"language": "hi", "engine": "edge_tts", "voice": "hi-IN-SwaraNeural", "base_rate": "+0%", "base_pitch": "+0Hz"},
+    "hi_kokoro": {"language": "hi", "engine": "kokoro", "voice": "hf_alpha", "base_rate": "+0%", "base_pitch": "+0Hz"}
+  },
+  "channel": {"en": "en_primary", "hi": "hi_primary"},
+  "fallbacks": {"en": ["en_kokoro"], "hi": ["hi_kokoro"]},
+  "audition_candidates": ["en-US-GuyNeural", "en-US-JennyNeural", "en-US-AndrewNeural", "en-US-AvaNeural", "en-US-BrianNeural", "en-GB-RyanNeural"],
+  "audition_sample": "You touch a hot pan and your hand jumps back before you even feel the pain. Here's why that happens."
+}

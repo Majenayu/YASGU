@@ -1,0 +1,5 @@
+# Optional heavy dependencies (plan.md 8). Installed only when a fallback slot needs them, never in CI.
+# Licences checked before adding: kokoro (Apache-2.0 code and weights), faster-whisper (MIT), soundfile (BSD-3).
+kokoro>=0.9
+soundfile>=0.12
+faster-whisper>=1.0

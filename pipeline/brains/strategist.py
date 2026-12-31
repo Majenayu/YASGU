@@ -202,6 +202,7 @@ def hooks_for(topic, facts):
 def build(ctx, inputs, agents=None, getter=None, probe=None, used=None, today=None):
     """inputs: {niche, language, topic (optional)}; agents: override for tests."""
     inputs = inputs or {}
+    lang = inputs.get("language") or "en"  # Hindi briefs come from hi.wikipedia.org (T-11)
     a = agents or {}
     data = {"niche": inputs.get("niche") or "facts"}
     used = list(used if used is not None else used_topics())
@@ -219,14 +220,14 @@ def build(ctx, inputs, agents=None, getter=None, probe=None, used=None, today=No
         if not c.get("wiki_title"):
             continue
         try:
-            summary = net.wiki_summary(c["wiki_title"], getter=getter)
+            summary = net.wiki_summary(c["wiki_title"], getter=getter, lang=lang)
         except AgentError as e:
             ctx.record(brain="strategist", slot="fact_seed", agent="wikipedia_summary", provider="wikipedia", status=e.kind, note=e.message)
             continue
         if c.get("pageid") is None:
             c["pageid"] = summary.get("pageid")
         try:
-            intro = net.wiki_intro(c["wiki_title"], getter=getter)
+            intro = net.wiki_intro(c["wiki_title"], getter=getter, lang=lang)
         except AgentError:
             intro = None
         facts, extract = facts_from_summary(summary, intro, lang=inputs.get("language") or "en")
