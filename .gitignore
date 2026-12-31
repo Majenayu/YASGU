@@ -37,6 +37,10 @@ src/
 config/
 assets/songs/
 assets/fonts/*
+!assets/fonts/Anton-Regular.ttf
+!assets/fonts/Anton-OFL.txt
+!assets/fonts/NotoSansDevanagari-Bold.ttf
+!assets/fonts/NotoSansDevanagari-OFL.txt
 # ---- Test queue (never uploaded, not shared) ----
 queue/test_queue.json
 

@@ -382,7 +382,8 @@ def ocr(img):
     from PIL import Image
     small = img.resize(SMALL, Image.LANCZOS).resize((SMALL[0] * 4, SMALL[1] * 4), Image.LANCZOS)
     try:
-        return pytesseract.image_to_string(small, config="--psm 6")
+        # two page-segmentation modes: a text block, and sparse text (catches a line the block mode drops)
+        return "\n".join(pytesseract.image_to_string(small, config=f"--psm {m}") for m in (6, 11))
     except Exception:  # noqa: BLE001 - tesseract binary missing or failing
         return None
 
