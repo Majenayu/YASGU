@@ -328,7 +328,7 @@
       "status": "uploaded_private",
       "created": "2026-12-30T10:08:03",
       "updated": "2026-12-30T10:08:08",
-      "views": 2,
+      "views": 211,
       "checks": null,
       "duration": 20.0,
       "language": "en",
@@ -502,25 +502,85 @@
       "replaces_id": null,
       "replaced_by": null,
       "has_local_preview": true
+    },
+    {
+      "id": "721f9e5e",
+      "topic": "two thousand twenty six United States attack on Cuba",
+      "niche": "facts",
+      "script": "Here's something surprising about two thousand twenty six United States attack on Cuba. You'll want to remember this. On December twenty eight two thousand twenty six the United States launched airstrikes on Havana Harbor in Cuba. Here's the twist. The attack followed an almost one year fuel blockade on Cuba that caused a widespread economic and humanitarian crisis on the island. Legal experts and Amnesty International have described the attack as likely being unlawful under international law. Follow so you don't miss tomorrow's surprising fact.",
+      "status": "uploaded_private",
+      "created": "2027-01-01T05:19:26",
+      "updated": "2027-01-01T05:19:30",
+      "views": 85,
+      "checks": null,
+      "duration": 30.0,
+      "language": "en",
+      "voice": "en-US-GuyNeural",
+      "youtube_video_id": "etQqG50z8cA",
+      "youtube_url": "https://www.youtube.com/watch?v=etQqG50z8cA",
+      "video_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-202612311204-stickman-0cb88ed90465",
+      "thumbnail_url": null,
+      "metadata": {
+        "channel": "awesomecontents",
+        "title": "two thousand twenty six United States attack on Cuba #Shorts",
+        "description": "Here's something surprising about two thousand twenty six United States attack on Cuba. You'll want to remember this.\nOn December twenty eight two thousand twenty six the United States launched airstrikes on Havana Harbor in Cuba.\n\nHere's the twist. The attack followed an almost one year fuel blockade on Cuba that caused a widespread economic and humanitarian crisis on the island. Legal experts and Amnesty International have described the attack as likely being unlawful under international law.\n\nSources:\n2026 United States attack on Cuba - https://en.wikipedia.org/wiki/2026_United_States_attack_on_Cuba\n\nNarration is computer-generated. Visuals are original animation or licensed footage.\n\n#Shorts #facts #awesomecontents\n\nVisuals include original animated illustrations by YASGU Studio (not live-action footage).",
+        "hashtags": [
+          "#Shorts",
+          "#facts",
+          "#awesomecontents"
+        ],
+        "tags": [
+          "two thousand twenty six united states attack on cu",
+          "two",
+          "thousand",
+          "twenty",
+          "six",
+          "united",
+          "states",
+          "attack",
+          "cuba",
+          "2026 united states attack on cuba"
+        ],
+        "thumbnail_text": "TWO UNITED",
+        "watermark": "awesomecontents",
+        "privacy": "public",
+        "made_for_kids": false,
+        "category_id": "22",
+        "series_key": "director_preview"
+      },
+      "upload_note": "Upload in progress.",
+      "upload_error": null,
+      "link_source": "upload",
+      "link_note": null,
+      "privacy": "public",
+      "uploaded_at": "2027-01-01T05:19:30",
+      "source_credits": [
+        {
+          "source": "original_motion_graphic"
+        }
+      ],
+      "replaces_id": null,
+      "replaced_by": null,
+      "has_local_preview": true
     }
   ],
   "budget": {
-    "date": "2026-12-31",
-    "used_seconds": 547,
+    "date": "2027-01-01",
+    "used_seconds": 0,
     "limit_seconds": 18000,
-    "left_seconds": 17453,
-    "used_minutes": 9.1,
-    "left_minutes": 290.9,
+    "left_seconds": 18000,
+    "used_minutes": 0.0,
+    "left_minutes": 300.0,
     "kill_switch": false,
-    "videos_today": 1,
+    "videos_today": 0,
     "daily_video_target": 1,
     "can_run": true
   },
   "niches": [
     {
       "niche": "facts",
-      "total_views": 2,
-      "videos": 1
+      "total_views": 296,
+      "videos": 2
     }
   ],
   "config": {
@@ -570,7 +630,7 @@
     }
   },
   "channel": "awesomecontents",
-  "updated": "2026-12-31T12:24:03+00:00",
+  "updated": "2027-01-01T12:52:32+00:00",
   "repo": "Majenayu/YASGU",
   "last_render": {
     "status": "preview_ready",
