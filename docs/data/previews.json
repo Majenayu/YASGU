@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2027-01-01T03:34:35",
+  "updated": "2027-01-01T03:35:03",
   "entries": [
     {
       "job_id": "5ae6ca41",
@@ -190,8 +190,8 @@
       "bundle_tag": "job-202612311204",
       "published": "2026-12-31T12:52:12",
       "thumbnails": {
-        "chosen": "b",
-        "chosen_by": "judge",
+        "chosen": "a",
+        "chosen_by": "owner",
         "judge_pick": "b",
         "overlay_text": "TWO UNITED",
         "variants": [
