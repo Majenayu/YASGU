@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-31T12:52:19",
+  "updated": "2027-01-01T03:34:35",
   "entries": [
     {
       "job_id": "5ae6ca41",
@@ -131,14 +131,15 @@
           "page_url": "https://commons.wikimedia.org/wiki/File:Sunday_Morning_Espresso_Routine_-_Grind_%2B_distribute_%2B_tamp_%2B_extraction_(15-Second_Abridged_Version).webm"
         }
       ],
-      "status": "awaiting_review",
+      "status": "rejected",
       "asset_tag": "preview-5ae6ca41-realistic_footage-739c17ff1791",
       "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-5ae6ca41-realistic_footage-739c17ff1791",
       "bundle_tag": "job-5ae6ca41",
       "published": "2026-12-31T12:11:27",
       "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-90b3420794809b3dfc77",
       "replaced_sha256": "0dbc6128a73d54d1aa3dd23e2184d699daa1a286fe631cab9c1eaa2393545754",
-      "regenerated": "2026-12-31T12:11:31"
+      "regenerated": "2026-12-31T12:11:31",
+      "decided": "2027-01-01T03:34:35"
     },
     {
       "job_id": "202612311204",
