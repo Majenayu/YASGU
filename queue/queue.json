@@ -554,5 +554,78 @@
     ],
     "updated": "2026-12-31T09:44:45",
     "release_tag": "video-fe0deb6f"
+  },
+  {
+    "id": "721f9e5e",
+    "topic": "two thousand twenty six United States attack on Cuba",
+    "niche": "facts",
+    "script": "Here's something surprising about two thousand twenty six United States attack on Cuba. You'll want to remember this. On December twenty eight two thousand twenty six the United States launched airstrikes on Havana Harbor in Cuba. Here's the twist. The attack followed an almost one year fuel blockade on Cuba that caused a widespread economic and humanitarian crisis on the island. Legal experts and Amnesty International have described the attack as likely being unlawful under international law. Follow so you don't miss tomorrow's surprising fact.",
+    "video_path": "output/previews/202612311204/stickman/preview.mp4",
+    "video_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-202612311204-stickman-0cb88ed90465",
+    "thumbnail_path": null,
+    "thumbnail_url": null,
+    "metadata": {
+      "channel": "awesomecontents",
+      "title": "two thousand twenty six United States attack on Cuba #Shorts",
+      "description": "Here's something surprising about two thousand twenty six United States attack on Cuba. You'll want to remember this.\nOn December twenty eight two thousand twenty six the United States launched airstrikes on Havana Harbor in Cuba.\n\nHere's the twist. The attack followed an almost one year fuel blockade on Cuba that caused a widespread economic and humanitarian crisis on the island. Legal experts and Amnesty International have described the attack as likely being unlawful under international law.\n\nSources:\n2026 United States attack on Cuba - https://en.wikipedia.org/wiki/2026_United_States_attack_on_Cuba\n\nNarration is computer-generated. Visuals are original animation or licensed footage.\n\n#Shorts #facts #awesomecontents\n\nVisuals include original animated illustrations by YASGU Studio (not live-action footage).",
+      "hashtags": [
+        "#Shorts",
+        "#facts",
+        "#awesomecontents"
+      ],
+      "tags": [
+        "two thousand twenty six united states attack on cu",
+        "two",
+        "thousand",
+        "twenty",
+        "six",
+        "united",
+        "states",
+        "attack",
+        "cuba",
+        "2026 united states attack on cuba"
+      ],
+      "thumbnail_text": "TWO UNITED",
+      "watermark": "awesomecontents",
+      "privacy": "public",
+      "made_for_kids": false,
+      "category_id": "22",
+      "series_key": "director_preview",
+      "narration_rights": {
+        "commercial_use": true,
+        "evidence_reference": "Owner attestation in Orca Home chat, 2026-12-30: owner confirms the necessary rights to publish generated videos, including footage, music and other assets, for future director approvals.",
+        "voice": "en-US-GuyNeural"
+      },
+      "preview_binding": {
+        "job_id": "202612311204",
+        "director": "stickman",
+        "video_sha256": "0cb88ed9046510728988ee9bb2dee647ed30770602216f97b826390ee920dc36",
+        "storyboard_hash": "ac610177a143ad7697bf6753ed31cef93bfd8eaada659fe4a04c1baa8b223880",
+        "approval_id": "53093570243-1"
+      }
+    },
+    "status": "uploading",
+    "created": "2027-01-01T05:19:26",
+    "views": null,
+    "checks": null,
+    "duration": 30.0,
+    "language": "en",
+    "voice": "en-US-GuyNeural",
+    "youtube_video_id": null,
+    "youtube_url": null,
+    "privacy": null,
+    "uploaded_at": null,
+    "link_source": null,
+    "upload_note": "Upload in progress.",
+    "test": false,
+    "source_credits": [
+      {
+        "source": "original_motion_graphic"
+      }
+    ],
+    "updated": "2027-01-01T05:19:26",
+    "upload_started": "2027-01-01T05:19:26",
+    "upload_error": null,
+    "upload_reservation": "53093570243-1"
   }
 ]
