@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2027-01-01T05:19:26",
+  "updated": "2027-01-01T05:19:30",
   "entries": [
     {
       "job_id": "5ae6ca41",
@@ -184,7 +184,7 @@
           "source": "original_motion_graphic"
         }
       ],
-      "status": "uploading",
+      "status": "uploaded",
       "asset_tag": "preview-202612311204-stickman-0cb88ed90465",
       "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-202612311204-stickman-0cb88ed90465",
       "bundle_tag": "job-202612311204",
@@ -327,7 +327,12 @@
       },
       "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-bbfdcfa108340b5cbc9e",
       "decided": "2027-01-01T05:19:26",
-      "queue_item_id": "721f9e5e"
+      "queue_item_id": "721f9e5e",
+      "youtube_video_id": "etQqG50z8cA",
+      "youtube_url": "https://www.youtube.com/watch?v=etQqG50z8cA",
+      "privacy": "public",
+      "uploaded_at": "2027-01-01T05:19:30",
+      "error": null
     }
   ]
 }
