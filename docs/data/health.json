@@ -1,0 +1,42 @@
+{
+  "time": "2027-01-01T13:12:14+00:00",
+  "ok": true,
+  "items": [
+    {
+      "name": "groq",
+      "kind": "llm",
+      "state": "off",
+      "ok": true
+    },
+    {
+      "name": "gemini",
+      "kind": "llm",
+      "state": "off",
+      "ok": true
+    },
+    {
+      "name": "openrouter",
+      "kind": "llm",
+      "state": "off",
+      "ok": true
+    },
+    {
+      "name": "cloudflare",
+      "kind": "llm",
+      "state": "off",
+      "ok": true
+    },
+    {
+      "name": "edge_tts",
+      "kind": "service",
+      "state": "ok",
+      "ok": true
+    },
+    {
+      "name": "commons",
+      "kind": "service",
+      "state": "ok",
+      "ok": true
+    }
+  ]
+}

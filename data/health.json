@@ -1,0 +1,52 @@
+{
+  "time": "2027-01-01T13:12:14+00:00",
+  "secrets": {
+    "GROQ_API_KEY": false,
+    "GEMINI_API_KEY": false,
+    "OPENROUTER_API_KEY": false,
+    "CF_ACCOUNT_ID": false,
+    "CF_API_TOKEN": false,
+    "PEXELS_API_KEY": false,
+    "PIXABAY_API_KEY": false,
+    "NTFY_TOPIC": false,
+    "TELEGRAM_BOT_TOKEN": false,
+    "TELEGRAM_CHAT_ID": false,
+    "YOUTUBE_TOKEN": false,
+    "DIRECTOR_MEDIA_KEY": true
+  },
+  "llm": {
+    "groq": {
+      "key": false,
+      "model_count": 0,
+      "error": null,
+      "configured": []
+    },
+    "gemini": {
+      "key": false,
+      "model_count": 0,
+      "error": null,
+      "configured": []
+    },
+    "openrouter": {
+      "key": false,
+      "model_count": 0,
+      "error": null,
+      "configured": []
+    },
+    "cloudflare": {
+      "key": false,
+      "model_count": 0,
+      "error": null,
+      "configured": []
+    }
+  },
+  "missing_models": [],
+  "edge_tts": {
+    "ok": true,
+    "voices": 309
+  },
+  "commons": {
+    "ok": true
+  },
+  "ok": true
+}
