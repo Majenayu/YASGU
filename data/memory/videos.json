@@ -16,5 +16,23 @@
   "uploaded_at": "2027-01-01T05:19:30+00:00",
   "views_48h": null,
   "views_7d": null
+ },
+ {
+  "job_id": "20270102c2f2",
+  "director": "stickman",
+  "topic": "two thousand twenty seven PDC World Darts Championship",
+  "styles": {
+   "hook": "number",
+   "title": "question",
+   "thumb_layout": "subject_right"
+  },
+  "hook": "Here's something surprising about two thousand twenty seven PDC World Darts Championship",
+  "title": "two thousand twenty seven PDC World Darts Championship",
+  "voice": "en-US-GuyNeural",
+  "thumbnail": "b",
+  "youtube_video_id": "Lxfqitlqd4E",
+  "uploaded_at": "2027-01-02T07:41:39+00:00",
+  "views_48h": null,
+  "views_7d": null
  }
 ]
