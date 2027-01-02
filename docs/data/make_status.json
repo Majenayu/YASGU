@@ -1,6 +1,15 @@
 {
   "runs": [
     {
+      "job_id": "20270102c2f2",
+      "status": "ready",
+      "reason": null,
+      "published": [
+        "stickman"
+      ],
+      "at": "2027-01-02T04:01:19+00:00"
+    },
+    {
       "job_id": "202612311204",
       "status": "ready",
       "reason": null,
@@ -18,12 +27,12 @@
     }
   ],
   "last": {
-    "job_id": "202612311204",
+    "job_id": "20270102c2f2",
     "status": "ready",
     "reason": null,
     "published": [
       "stickman"
     ],
-    "at": "2026-12-31T12:52:19+00:00"
+    "at": "2027-01-02T04:01:19+00:00"
   }
 }

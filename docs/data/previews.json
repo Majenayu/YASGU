@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2027-01-01T05:19:30",
+  "updated": "2027-01-02T04:01:19",
   "entries": [
     {
       "job_id": "5ae6ca41",
@@ -333,6 +333,193 @@
       "privacy": "public",
       "uploaded_at": "2027-01-01T05:19:30",
       "error": null
+    },
+    {
+      "job_id": "20270102c2f2",
+      "director": "stickman",
+      "topic": "two thousand twenty seven PDC World Darts Championship",
+      "sha256": "2276906439bc0251cffff557aa8a4b7331b13158c6ae704616674332d0ac6047",
+      "duration": 30.0,
+      "voice": "en-US-GuyNeural",
+      "generation": 1,
+      "storyboard_hash": "de1da763aab499db88da1773cec0a6f5bca6419fbd99c82eef9c739c34cec681",
+      "script": "Here's something surprising about two thousand twenty seven PDC World Darts Championship. You'll want to remember this. The tournament features a one hundred twenty eight player field, including thirty debutants. Here's the twist. The top thirty two players in the PDC World Rankings were seeded for the first round. She later became the first woman to reach the fourth round of the tournament. Follow so you don't miss tomorrow's surprising fact.",
+      "meta": {
+        "channel": "awesomecontents",
+        "title": "two thousand twenty seven PDC World Darts Championship #Shorts",
+        "description": "Here's something surprising about two thousand twenty seven PDC World Darts Championship. You'll want to remember this.\nThe tournament features a one hundred twenty eight player field, including thirty debutants.\n\nHere's the twist. The top thirty two players in the PDC World Rankings were seeded for the first round. She later became the first woman to reach the fourth round of the tournament.\n\nSources:\n2027 PDC World Darts Championship - https://en.wikipedia.org/wiki/2027_PDC_World_Darts_Championship\n\nNarration is computer-generated. Visuals are original animation or licensed footage.\n\n#Shorts #facts #awesomecontents\n\nVisuals include original animated illustrations by YASGU Studio (not live-action footage).",
+        "hashtags": [
+          "#Shorts",
+          "#facts",
+          "#awesomecontents"
+        ],
+        "tags": [
+          "two thousand twenty seven pdc world darts champion",
+          "two",
+          "thousand",
+          "twenty",
+          "seven",
+          "pdc",
+          "world",
+          "darts",
+          "championship",
+          "2027 pdc world darts championship"
+        ],
+        "thumbnail_text": "TWO CHAMPIONSHIP",
+        "watermark": "awesomecontents",
+        "privacy": "public",
+        "made_for_kids": false,
+        "category_id": "22",
+        "series_key": "director_preview"
+      },
+      "credits": [
+        {
+          "source": "original_motion_graphic"
+        }
+      ],
+      "status": "awaiting_review",
+      "asset_tag": "preview-20270102c2f2-stickman-2276906439bc",
+      "asset_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-20270102c2f2-stickman-2276906439bc",
+      "bundle_tag": "job-20270102c2f2",
+      "published": "2027-01-02T04:01:07",
+      "thumbnails": {
+        "chosen": "b",
+        "chosen_by": "judge",
+        "judge_pick": "b",
+        "overlay_text": "TWO CHAMPIONSHIP",
+        "variants": [
+          {
+            "id": "a",
+            "sha256": "4ec842abf3f77ca5517eddcb7d77d2a81b86b03bb962caba5eecb05551888cb8",
+            "scores": {
+              "contrast": 17.14,
+              "text_height_pct": 14.0,
+              "legible_small": false,
+              "clutter": 0.085
+            }
+          },
+          {
+            "id": "b",
+            "sha256": "be1743d395fa28a573cac5fb5461f25eba95326fa11d9664f6561284ad886cfb",
+            "scores": {
+              "contrast": 13.56,
+              "text_height_pct": 14.6,
+              "legible_small": true,
+              "clutter": 0.089
+            }
+          },
+          {
+            "id": "c",
+            "sha256": "138235f20e9c6497834e5cf0bbf723d06d3eb7baa20a5568d8129e372ff55929",
+            "scores": {
+              "contrast": 12.25,
+              "text_height_pct": 14.0,
+              "legible_small": true,
+              "clutter": 0.093
+            }
+          }
+        ]
+      },
+      "qa": {
+        "verdict": "pass",
+        "scores": {
+          "human_feel": 100.0,
+          "script": 100.0,
+          "voice": 100.0,
+          "thumbnail": 100.0
+        },
+        "findings": []
+      },
+      "mode": "new_video",
+      "brief": {
+        "topic": "two thousand twenty seven PDC World Darts Championship",
+        "angle": "The tournament features a 128-player field, including 30 debutants.",
+        "sources": [
+          "https://en.wikipedia.org/wiki/2027_PDC_World_Darts_Championship"
+        ],
+        "realistic_feasible": false
+      },
+      "trace_summary": {
+        "agents": {
+          "strategist.candidates": [
+            "wikipedia_feed",
+            "hackernews",
+            "own_analytics"
+          ],
+          "strategist.select": [
+            "rubric_scorer"
+          ],
+          "strategist.fact_seed": [
+            "wikipedia_summary"
+          ],
+          "memory.style_bandit": [
+            "style_bandit",
+            "style_bandit",
+            "style_bandit"
+          ],
+          "writer.draft": [
+            "fact_scriptwriter"
+          ],
+          "writer.humanize": [
+            "rule_humanizer"
+          ],
+          "planner.segmenter": [
+            "segmenter"
+          ],
+          "planner.visual_director": [
+            "rule_director"
+          ],
+          "voice.synthesis": [
+            "edge_tts",
+            "edge_tts",
+            "edge_tts",
+            "edge_tts"
+          ],
+          "voice.voice_qa": [
+            "voice_qa"
+          ],
+          "thumbnail.concept": [
+            "rule_concept"
+          ],
+          "thumbnail.frame_scout": [
+            "frame_scout"
+          ],
+          "thumbnail.compose": [
+            "pillow_compose"
+          ],
+          "thumbnail.judge": [
+            "rule_judge"
+          ],
+          "packaging.titles": [
+            "template_title"
+          ],
+          "packaging.description": [
+            "rule_description"
+          ],
+          "packaging.tags": [
+            "rule_tags"
+          ],
+          "packaging.compliance": [
+            "rule_compliance"
+          ],
+          "critic.verdict": [
+            "critic"
+          ]
+        },
+        "degraded": [
+          "degraded:writer.hooks",
+          "degraded:writer.fact_judge",
+          "degraded:visuals.realistic_footage",
+          "degraded:packaging.titles",
+          "degraded:critic.fact_auditor"
+        ]
+      },
+      "styles": {
+        "hook": "number",
+        "title": "question",
+        "thumb_layout": "subject_right"
+      },
+      "watch_url": "https://github.com/Majenayu/YASGU/releases/tag/untagged-9e0300fd0ac98f9506ce"
     }
   ]
 }
