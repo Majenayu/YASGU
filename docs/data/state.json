@@ -511,7 +511,7 @@
       "status": "uploaded_private",
       "created": "2027-01-01T05:19:26",
       "updated": "2027-01-01T05:19:30",
-      "views": 85,
+      "views": 124,
       "checks": null,
       "duration": 30.0,
       "language": "en",
@@ -562,10 +562,70 @@
       "replaces_id": null,
       "replaced_by": null,
       "has_local_preview": true
+    },
+    {
+      "id": "b586bd78",
+      "topic": "two thousand twenty seven PDC World Darts Championship",
+      "niche": "facts",
+      "script": "Here's something surprising about two thousand twenty seven PDC World Darts Championship. You'll want to remember this. The tournament features a one hundred twenty eight player field, including thirty debutants. Here's the twist. The top thirty two players in the PDC World Rankings were seeded for the first round. She later became the first woman to reach the fourth round of the tournament. Follow so you don't miss tomorrow's surprising fact.",
+      "status": "uploaded_private",
+      "created": "2027-01-02T07:41:34",
+      "updated": "2027-01-02T07:41:39",
+      "views": 2,
+      "checks": null,
+      "duration": 30.0,
+      "language": "en",
+      "voice": "en-US-GuyNeural",
+      "youtube_video_id": "Lxfqitlqd4E",
+      "youtube_url": "https://www.youtube.com/watch?v=Lxfqitlqd4E",
+      "video_url": "https://github.com/Majenayu/YASGU/releases/tag/preview-20270102c2f2-stickman-2276906439bc",
+      "thumbnail_url": null,
+      "metadata": {
+        "channel": "awesomecontents",
+        "title": "two thousand twenty seven PDC World Darts Championship #Shorts",
+        "description": "Here's something surprising about two thousand twenty seven PDC World Darts Championship. You'll want to remember this.\nThe tournament features a one hundred twenty eight player field, including thirty debutants.\n\nHere's the twist. The top thirty two players in the PDC World Rankings were seeded for the first round. She later became the first woman to reach the fourth round of the tournament.\n\nSources:\n2027 PDC World Darts Championship - https://en.wikipedia.org/wiki/2027_PDC_World_Darts_Championship\n\nNarration is computer-generated. Visuals are original animation or licensed footage.\n\n#Shorts #facts #awesomecontents\n\nVisuals include original animated illustrations by YASGU Studio (not live-action footage).",
+        "hashtags": [
+          "#Shorts",
+          "#facts",
+          "#awesomecontents"
+        ],
+        "tags": [
+          "two thousand twenty seven pdc world darts champion",
+          "two",
+          "thousand",
+          "twenty",
+          "seven",
+          "pdc",
+          "world",
+          "darts",
+          "championship",
+          "2027 pdc world darts championship"
+        ],
+        "thumbnail_text": "TWO CHAMPIONSHIP",
+        "watermark": "awesomecontents",
+        "privacy": "public",
+        "made_for_kids": false,
+        "category_id": "22",
+        "series_key": "director_preview"
+      },
+      "upload_note": "Upload in progress.",
+      "upload_error": null,
+      "link_source": "upload",
+      "link_note": null,
+      "privacy": "public",
+      "uploaded_at": "2027-01-02T07:41:39",
+      "source_credits": [
+        {
+          "source": "original_motion_graphic"
+        }
+      ],
+      "replaces_id": null,
+      "replaced_by": null,
+      "has_local_preview": true
     }
   ],
   "budget": {
-    "date": "2027-01-01",
+    "date": "2027-01-02",
     "used_seconds": 0,
     "limit_seconds": 18000,
     "left_seconds": 18000,
@@ -579,8 +639,8 @@
   "niches": [
     {
       "niche": "facts",
-      "total_views": 296,
-      "videos": 2
+      "total_views": 337,
+      "videos": 3
     }
   ],
   "config": {
@@ -630,7 +690,7 @@
     }
   },
   "channel": "awesomecontents",
-  "updated": "2027-01-01T12:52:32+00:00",
+  "updated": "2027-01-02T11:32:17+00:00",
   "repo": "Majenayu/YASGU",
   "last_render": {
     "status": "preview_ready",
